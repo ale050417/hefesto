@@ -199,15 +199,26 @@ export function verifyWebhookSignature(params: {
   return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
 
-/** Consulta un pago en MercadoPago por id (estado + referencia al pedido). */
-export async function getPayment(
-  id: string,
-): Promise<{ status: string | null; externalReference: string | null }> {
+export type MpPaymentInfo = {
+  status: string | null;
+  externalReference: string | null;
+  /** Lo cobrado (incluye lo que pone un cupón de MP). Null si no vino. */
+  amount: number | null;
+  currency: string | null;
+};
+
+/** Consulta un pago en MercadoPago por id (estado, pedido y monto). */
+export async function getPayment(id: string): Promise<MpPaymentInfo> {
   const token = await getActiveMpAccessToken();
   if (!token) throw new Error("MercadoPago no está conectado.");
   const res = await new Payment(mpConfig(token)).get({ id });
   return {
     status: res.status ?? null,
     externalReference: res.external_reference ?? null,
+    amount:
+      typeof res.transaction_amount === "number"
+        ? res.transaction_amount + (res.coupon_amount ?? 0)
+        : null,
+    currency: res.currency_id ?? null,
   };
 }

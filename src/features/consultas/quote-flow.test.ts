@@ -19,6 +19,13 @@ vi.mock("@/features/orders/manual-sale-flow", () => ({
 vi.mock("@/features/orders/services/manualSaleService", () => ({
   deleteManualSale: vi.fn(async () => undefined),
   getManualSale: vi.fn(),
+  // Borrado condicional: simula el WHERE status IN (...) con getManualSale.
+  deleteManualSaleIfStatus: vi.fn(async (id: string, statuses: string[]) => {
+    const { getManualSale } =
+      await import("@/features/orders/services/manualSaleService");
+    const sale = (await getManualSale(id)) as { status: string } | null;
+    return sale != null && statuses.includes(sale.status);
+  }),
   updateManualSaleStatus: vi.fn(async () => undefined),
 }));
 vi.mock("./message", () => ({ buildInquiryMessage: vi.fn(() => "mensaje") }));
@@ -37,6 +44,7 @@ import { notifyAdmins } from "@/features/notifications/service";
 import { registerManualSale } from "@/features/orders/manual-sale-flow";
 import {
   deleteManualSale,
+  deleteManualSaleIfStatus,
   getManualSale,
   updateManualSaleStatus,
 } from "@/features/orders/services/manualSaleService";
@@ -152,7 +160,13 @@ describe("crear cotización", () => {
     const row = await answerInquiry("c1", answer, operador);
 
     expect(row.saleId).toBe("v2");
-    expect(deleteManualSale).toHaveBeenCalledWith("v1");
+    expect(deleteManualSaleIfStatus).toHaveBeenCalledWith(
+      "v1",
+      expect.any(Array),
+    );
+    expect(
+      await mocked(deleteManualSaleIfStatus).mock.results.at(-1)!.value,
+    ).toBe(true);
   });
 
   it("nunca borra un pedido que ya está confirmado", async () => {
@@ -168,6 +182,9 @@ describe("crear cotización", () => {
     await answerInquiry("c1", answer, operador);
 
     expect(deleteManualSale).not.toHaveBeenCalled();
+    expect(
+      await mocked(deleteManualSaleIfStatus).mock.results.at(-1)!.value,
+    ).toBe(false);
   });
 
   it("si no se puede costear, no guarda la cotización ni crea el pedido", async () => {
@@ -256,7 +273,13 @@ describe("no se hizo / reabrir", () => {
 
     await changeInquiryStatus("c1", "reopen", vendedora);
 
-    expect(deleteManualSale).toHaveBeenCalledWith("v1");
+    expect(deleteManualSaleIfStatus).toHaveBeenCalledWith(
+      "v1",
+      expect.any(Array),
+    );
+    expect(
+      await mocked(deleteManualSaleIfStatus).mock.results.at(-1)!.value,
+    ).toBe(true);
     expect(mocked(registerManualSale).mock.calls[0]![0].input.status).toBe(
       "pending_payment",
     );
@@ -275,7 +298,13 @@ describe("eliminar una consulta", () => {
 
     await deleteInquiry("c1", vendedora, true);
 
-    expect(deleteManualSale).toHaveBeenCalledWith("v1");
+    expect(deleteManualSaleIfStatus).toHaveBeenCalledWith(
+      "v1",
+      expect.any(Array),
+    );
+    expect(
+      await mocked(deleteManualSaleIfStatus).mock.results.at(-1)!.value,
+    ).toBe(true);
     expect(repo.deleteInquiryRow).toHaveBeenCalledWith("c1");
   });
 

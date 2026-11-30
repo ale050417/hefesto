@@ -1,3 +1,4 @@
+import { startOfDayAr } from "@/lib/date-ar";
 import * as repo from "./repository";
 import { fillDailySeries, sumDailySeries, type RevenuePoint } from "./service";
 
@@ -7,9 +8,7 @@ import { fillDailySeries, sumDailySeries, type RevenuePoint } from "./service";
  * el selector de rango de la app; reutiliza las funciones puras del service.
  */
 export async function getRevenueSeries(days: number): Promise<RevenuePoint[]> {
-  const since = new Date();
-  since.setDate(since.getDate() - (days - 1));
-  since.setHours(0, 0, 0, 0);
+  const since = startOfDayAr(days - 1);
   const [online, manual] = await Promise.all([
     repo.getRevenueByDay(since),
     repo.getManualRevenueByDay(since),

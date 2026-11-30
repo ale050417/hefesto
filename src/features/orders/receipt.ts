@@ -1,5 +1,6 @@
 import type { manualSaleItems, manualSales } from "@/core/db/schema";
 import type { ShippingAddress } from "./schemas";
+import { round2 } from "@/lib/money";
 import type { OrderStatus, OrderWithItems, PaymentMethod } from "./types";
 
 /**
@@ -104,8 +105,6 @@ export function receiptPath(kind: ReceiptKind, id: string): string {
 export function manualSaleCode(id: string): string {
   return `VM-${id.replace(/-/g, "").slice(0, 8).toUpperCase()}`;
 }
-
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 type HistoryEntry = { toStatus: OrderStatus; createdAt: Date };
 

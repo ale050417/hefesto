@@ -9,6 +9,7 @@ import { OrderError } from "./orderService";
 import {
   cancelPendingOrder,
   confirmOrderPayment,
+  paymentCoversOrder,
   startMercadoPagoPayment,
   type CancelPendingDeps,
   type ConfirmPaymentDeps,
@@ -236,5 +237,27 @@ describe("cancelPendingOrder", () => {
     };
     await cancelPendingOrder("order-1", deps);
     expect(markCancelled).not.toHaveBeenCalled();
+  });
+});
+
+describe("paymentCoversOrder", () => {
+  it("acepta el monto justo, de más, o sin dato", () => {
+    expect(paymentCoversOrder({ amount: 1000, currency: "ARS" }, 1000)).toBe(
+      true,
+    );
+    expect(paymentCoversOrder({ amount: 999.5, currency: "ARS" }, 1000)).toBe(
+      true,
+    );
+    expect(paymentCoversOrder({ amount: null, currency: null }, 1000)).toBe(
+      true,
+    );
+  });
+  it("rechaza un pago menor o en otra moneda", () => {
+    expect(paymentCoversOrder({ amount: 10, currency: "ARS" }, 1000)).toBe(
+      false,
+    );
+    expect(paymentCoversOrder({ amount: 1000, currency: "USD" }, 1000)).toBe(
+      false,
+    );
   });
 });

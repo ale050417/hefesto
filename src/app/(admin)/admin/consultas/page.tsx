@@ -51,7 +51,10 @@ export default async function ConsultasPage() {
   const chats = (
     await safeLoad(
       "chat",
-      chatSummaries(user?.id ?? null),
+      chatSummaries(
+        user?.id ?? null,
+        listR.value.map((r) => r.id),
+      ),
       new Map<string, { messages: number; unread: number }>(),
     )
   ).value;

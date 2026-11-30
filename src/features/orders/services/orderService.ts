@@ -12,6 +12,7 @@ import {
   type ShippingConfig,
 } from "../shipping";
 import type { Order } from "../types";
+import { round2 } from "@/lib/money";
 
 // El pedido se crea desde una entrada YA validada (Zod) más el id del cliente,
 // que viene de la sesión en el servidor (nunca del cliente).
@@ -68,7 +69,6 @@ const defaultDeps: OrderServiceDeps = {
 };
 
 // Redondeo a 2 decimales evitando errores de coma flotante.
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const money = (n: number) => n.toFixed(2);
 
 /**

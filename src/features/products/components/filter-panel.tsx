@@ -204,6 +204,8 @@ export function FilterPanel({ categories }: { categories: Category[] }) {
           <input
             type="range"
             className="range"
+            aria-label="Precio máximo"
+            aria-valuetext={formatPrice(maxPrice)}
             min={PRICE_MIN}
             max={PRICE_MAX}
             step={1000}

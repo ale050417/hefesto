@@ -15,6 +15,7 @@ import { createManualSaleAction } from "../actions";
 import { ORDER_STATUS_LABEL } from "../constants";
 import type { OrderStatus } from "../types";
 import { runAction } from "@/lib/run-action";
+import { dayKeyAr } from "@/lib/date-ar";
 import { useFormErrors } from "@/hooks/use-form-errors";
 
 const PAYS = [
@@ -38,7 +39,8 @@ const STATUS_ORDER = [
 
 const STATUSES = STATUS_ORDER.map((v) => ({ v, l: ORDER_STATUS_LABEL[v] }));
 
-const today = () => new Date().toISOString().slice(0, 10);
+// Hoy en Argentina (en UTC, después de las 21:00 salía la fecha de mañana).
+const today = () => dayKeyAr();
 
 export function ManualSaleForm({
   estimator,

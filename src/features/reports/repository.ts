@@ -193,7 +193,7 @@ export async function getRevenueByDay(
 ): Promise<Array<{ day: string; total: number }>> {
   return database
     .select({
-      day: sql<string>`to_char(date_trunc('day', ${orders.createdAt}), 'YYYY-MM-DD')`,
+      day: sql<string>`to_char(date_trunc('day', ${orders.createdAt} AT TIME ZONE 'America/Argentina/Buenos_Aires'), 'YYYY-MM-DD')`,
       total: sql<number>`coalesce(sum(${orders.total}), 0)::float8`,
     })
     .from(orders)
@@ -363,7 +363,7 @@ export async function getManualRevenueByDay(
 ): Promise<Array<{ day: string; total: number }>> {
   return database
     .select({
-      day: sql<string>`to_char(date_trunc('day', ${manualSales.saleDate}), 'YYYY-MM-DD')`,
+      day: sql<string>`to_char(date_trunc('day', ${manualSales.saleDate} AT TIME ZONE 'America/Argentina/Buenos_Aires'), 'YYYY-MM-DD')`,
       total: sql<number>`coalesce(sum(${manualSales.total}), 0)::float8`,
     })
     .from(manualSales)

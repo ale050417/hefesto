@@ -11,6 +11,7 @@ import { notifyAdmins } from "@/features/notifications/service";
 import { registerManualSale } from "@/features/orders/manual-sale-flow";
 import {
   deleteManualSale,
+  deleteManualSaleIfStatus,
   getManualSale,
   updateManualSaleStatus,
 } from "@/features/orders/services/manualSaleService";
@@ -18,6 +19,7 @@ import { formatQuoteMoney } from "@/features/quotes/build-quote";
 import { getQuoteDefaults } from "@/features/quotes/service";
 import { buildInquiryMessage } from "./message";
 import * as repo from "./repository";
+import { dayKeyAr } from "@/lib/date-ar";
 import {
   MAX_INQUIRY_FILES,
   MAX_INQUIRY_FILE_BYTES,
@@ -118,12 +120,6 @@ export async function addInquiryImage(
 }
 
 /** Hoy en Argentina, como lo manda el formulario de ventas (AAAA-MM-DD). */
-function todayAr(): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-  }).format(new Date());
-}
-
 /** Lo que hace falta de una consulta cotizada para armar su pedido. */
 type Quoted = {
   customerName: string;
@@ -168,7 +164,7 @@ async function createInquirySale(
   }
   return registerManualSale({
     input: {
-      saleDate: todayAr(),
+      saleDate: dayKeyAr(),
       customerName: q.customerName,
       detail: q.title.slice(0, 300),
       quantity: q.quantity,
@@ -207,11 +203,7 @@ function quotedOf(row: repo.Inquiry): Quoted {
 /** Borra el pedido de una cotización SOLO si sigue sin cobrarse. */
 async function dropPendingSale(saleId: string | null): Promise<void> {
   if (!saleId) return;
-  const sale = await getManualSale(saleId);
-  if (!sale) return;
-  if (sale.status === "pending_payment" || sale.status === "cancelled") {
-    await deleteManualSale(saleId);
-  }
+  await deleteManualSaleIfStatus(saleId, ["pending_payment", "cancelled"]);
 }
 
 /**
@@ -416,7 +408,7 @@ export async function changeInquiryStatus(
     const sale = await getManualSale(before.saleId);
     if (!sale || sale.status === "cancelled") {
       // Cancelado es un estado final: se arma de nuevo el pedido pendiente.
-      if (sale) await deleteManualSale(before.saleId);
+      if (sale) await deleteManualSaleIfStatus(before.saleId, ["cancelled"]);
       const fresh = await createInquirySale(
         quotedOf(before),
         "pending_payment",

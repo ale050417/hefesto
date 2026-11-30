@@ -1,4 +1,4 @@
-import { desc, eq, max } from "drizzle-orm";
+import { and, desc, eq, inArray, max } from "drizzle-orm";
 import { db } from "@/core/db";
 import { manualSaleItems, manualSales } from "@/core/db/schema";
 import { recordAudit } from "@/core/audit";
@@ -11,11 +11,10 @@ import { notifyLowStockAfterSale } from "@/features/inventory/lowStockNotify";
 import type { ManualSaleInput, ManualSaleEditInput } from "../schemas";
 import type { OrderStatus } from "../types";
 import { canTransition } from "../transitions";
+import { round2 } from "@/lib/money";
 import { ValidationError } from "@/core/errors";
 
 export type ManualSale = typeof manualSales.$inferSelect;
-
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 // Estados donde la venta YA está cobrada y consumió stock: desde "confirmado" en
 // adelante (mismo criterio que la facturación/reparto). El filamento se descuenta
@@ -566,7 +565,9 @@ export async function updateManualSaleStatus(
       `No se puede pasar de "${sale.status}" a "${status}".`,
     );
   }
-  await db
+  // Compare-and-set: si otra pantalla (web, app, consultas) la cambió entre la
+  // lectura y acá, no se pisa con una transición que ya no es válida.
+  const updated = await db
     .update(manualSales)
     .set({
       status,
@@ -575,22 +576,38 @@ export async function updateManualSaleStatus(
         ? { cancelReason: reason }
         : {}),
     })
-    .where(eq(manualSales.id, id));
+    .where(and(eq(manualSales.id, id), eq(manualSales.status, sale.status)))
+    .returning({ id: manualSales.id });
+  if (updated.length === 0) {
+    throw new ValidationError(
+      "La venta cambió de estado mientras tanto. Recargá y probá de nuevo.",
+    );
+  }
 
   // Hooks de stock: entrar a "confirmado+" descuenta el filamento persistido en
   // la venta; pasar a cancelado/reembolsado repone. Idempotente vía ledger.
   const action = stockActionForTransition(sale.status, status);
   if (action === "deduct") {
-    await deductFilamentForManualSale(id, {
-      filamentId: sale.filamentId ?? undefined,
-      material: undefined,
-      grams: sale.grams != null ? Number(sale.grams) : 0,
-      quantity: deductQuantityFor({
-        hasItems: sale.items.length > 0,
-        quantity: sale.quantity,
-      }),
-      colorLines: sale.colorLines ?? undefined,
-    });
+    try {
+      await deductFilamentForManualSale(id, {
+        filamentId: sale.filamentId ?? undefined,
+        material: undefined,
+        grams: sale.grams != null ? Number(sale.grams) : 0,
+        quantity: deductQuantityFor({
+          hasItems: sale.items.length > 0,
+          quantity: sale.quantity,
+        }),
+        colorLines: sale.colorLines ?? undefined,
+      });
+    } catch (error) {
+      // Sin descuento no queda confirmada: vuelve al estado anterior para que
+      // el reintento descuente (si no, "ya está confirmada" y nunca descuenta).
+      await db
+        .update(manualSales)
+        .set({ status: sale.status })
+        .where(and(eq(manualSales.id, id), eq(manualSales.status, status)));
+      throw error;
+    }
   } else if (action === "restore") {
     const { restoreFilamentMovements } =
       await import("@/features/inventory/service");
@@ -652,6 +669,23 @@ export async function deleteManualSale(id: string): Promise<void> {
     return 0;
   });
   await db.delete(manualSales).where(eq(manualSales.id, id));
+}
+
+/**
+ * Borra la venta SOLO si sigue en alguno de esos estados (atómico). Lo usa
+ * Consultas al re-cotizar: si alguien la confirmó mientras tanto, no se borra.
+ * Devuelve si la borró. No repone filamento: en esos estados no hay descuento
+ * vigente (pendiente nunca descontó; cancelada ya repuso).
+ */
+export async function deleteManualSaleIfStatus(
+  id: string,
+  statuses: ManualSale["status"][],
+): Promise<boolean> {
+  const rows = await db
+    .delete(manualSales)
+    .where(and(eq(manualSales.id, id), inArray(manualSales.status, statuses)))
+    .returning({ id: manualSales.id });
+  return rows.length > 0;
 }
 
 /** Una venta manual con sus líneas, por id (comprobante). Null si no existe. */

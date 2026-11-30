@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { NotFoundError, ValidationError } from "@/core/errors";
-import { storeImage } from "@/core/storage";
+import { deleteObject, storeImage } from "@/core/storage";
 import { notifyAdmins } from "@/features/notifications/service";
 import * as repo from "./repository";
 import { MAX_CHAT_BODY } from "./schemas";
@@ -91,6 +91,7 @@ export async function postChatMessage(
   if (!inquiry) throw new NotFoundError("La consulta ya no existe.");
 
   let image: string | null = null;
+  let storedPath: string | null = null;
   if (input.image) {
     const stored = await storeImage(
       BUCKET,
@@ -98,14 +99,23 @@ export async function postChatMessage(
       input.image,
     );
     image = stored.url;
+    storedPath = stored.path;
   }
-  const row = await repo.insertInquiryMessage({
-    inquiryId,
-    authorId: actor.id,
-    authorName: actor.name,
-    body,
-    image,
-  });
+  let row: repo.InquiryMessage;
+  try {
+    row = await repo.insertInquiryMessage({
+      inquiryId,
+      authorId: actor.id,
+      authorName: actor.name,
+      body,
+      image,
+    });
+  } catch (err) {
+    // Que la foto no quede huérfana en el bucket si el mensaje no se guardó.
+    if (storedPath)
+      await deleteObject(BUCKET, storedPath).catch(() => undefined);
+    throw err;
+  }
   // Quien escribe ya leyó todo lo anterior.
   await repo.markInquiryRead(inquiryId, actor.id).catch(() => undefined);
   await notifyAdmins({

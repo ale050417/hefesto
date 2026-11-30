@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/core/db";
 import {
   inquiries,
@@ -219,7 +219,11 @@ export async function listInquiryMessages(
     .where(
       and(
         eq(inquiryMessages.inquiryId, inquiryId),
-        after ? gt(inquiryMessages.createdAt, after) : undefined,
+        // created_at tiene microsegundos y `after` (ISO de JS) solo milisegundos:
+        // sin truncar, el último mensaje volvía en cada poll.
+        after
+          ? sql`date_trunc('milliseconds', ${inquiryMessages.createdAt}) > ${after}`
+          : undefined,
       ),
     )
     .orderBy(desc(inquiryMessages.createdAt), desc(inquiryMessages.id))
@@ -243,7 +247,8 @@ export async function markInquiryRead(
   inquiryId: string,
   profileId: string,
 ): Promise<void> {
-  const readAt = new Date();
+  // Reloj de la base (el mismo que pone created_at), no el del servidor.
+  const readAt = sql`now()`;
   await db
     .insert(inquiryReads)
     .values({ inquiryId, profileId, readAt })
@@ -262,7 +267,9 @@ export type ChatSummary = { messages: number; unread: number };
  */
 export async function chatSummaries(
   viewerId: string | null,
+  inquiryIds?: string[],
 ): Promise<Map<string, ChatSummary>> {
+  if (inquiryIds && inquiryIds.length === 0) return new Map();
   const viewer = viewerId ?? "00000000-0000-0000-0000-000000000000";
   const rows = await db
     .select({
@@ -277,6 +284,9 @@ export async function chatSummaries(
         eq(inquiryReads.inquiryId, inquiryMessages.inquiryId),
         eq(inquiryReads.profileId, viewer),
       ),
+    )
+    .where(
+      inquiryIds ? inArray(inquiryMessages.inquiryId, inquiryIds) : undefined,
     )
     .groupBy(inquiryMessages.inquiryId);
   return new Map(

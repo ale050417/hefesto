@@ -59,7 +59,11 @@ export async function POST(req: Request) {
   try {
     const payment = await getPayment(String(dataId));
     if (payment.status === "approved" && payment.externalReference) {
-      const order = await confirmOrderPayment(payment.externalReference);
+      const order = await confirmOrderPayment(
+        payment.externalReference,
+        undefined,
+        { amount: payment.amount, currency: payment.currency },
+      );
       try {
         await notifyOrderStatus(order);
       } catch (mailError) {

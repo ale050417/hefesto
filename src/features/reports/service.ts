@@ -6,6 +6,12 @@ import {
 import { listOrdersAdmin } from "@/features/orders/services/orderAdminService";
 import { countAllSalesByStatus } from "@/features/orders/repository";
 import { safeLoad } from "@/lib/safe-load";
+import {
+  startOfDayAr,
+  startOfMonthAr,
+  startOfNextMonthAr,
+  dayKeyAr,
+} from "@/lib/date-ar";
 import * as repo from "./repository";
 
 export type RevenuePoint = { date: string; total: number };
@@ -19,9 +25,8 @@ export function fillDailySeries(
   const map = new Map(rows.map((r) => [r.day, Number(r.total)]));
   const out: RevenuePoint[] = [];
   for (let i = days - 1; i >= 0; i--) {
-    const d = new Date(today);
-    d.setDate(d.getDate() - i);
-    const key = d.toISOString().slice(0, 10);
+    // Día en hora de Argentina: igual que el agrupado en SQL.
+    const key = dayKeyAr(new Date(today.getTime() - i * 86_400_000));
     out.push({ date: key, total: map.get(key) ?? 0 });
   }
   return out;
@@ -118,9 +123,8 @@ export function buildSalesCsv(
 }
 
 async function getDashboardDataUncached(days: number) {
-  const since = new Date();
-  since.setDate(since.getDate() - (days - 1));
-  since.setHours(0, 0, 0, 0);
+  // Cortes en hora de Argentina (el servidor corre en UTC).
+  const since = startOfDayAr(days - 1);
 
   // Resiliente: si UNA métrica falla o se cuelga (lock / pool sin conexiones),
   // el panel NO se cae entero: esa fuente usa un default, se loguea cuál falló
@@ -128,11 +132,8 @@ async function getDashboardDataUncached(days: number) {
   // parciales (DegradedNotice) en vez de ceros silenciosos que parecen "no
   // vendiste nada" (incidente 2026-07-11). safeLoad acota cada fuente a 6 s.
   // Consumo del MES actual para "Filamentos más usados" (widget del panel).
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
-  const nextMonth = new Date(monthStart);
-  nextMonth.setMonth(nextMonth.getMonth() + 1);
+  const monthStart = startOfMonthAr();
+  const nextMonth = startOfNextMonthAr();
 
   const [
     kpisR,
@@ -298,9 +299,8 @@ export const getMonthFilamentUsage = unstable_cache(
 );
 
 export async function getReportsData(days = 30) {
-  const since = new Date();
-  since.setDate(since.getDate() - (days - 1));
-  since.setHours(0, 0, 0, 0);
+  // Cortes en hora de Argentina (el servidor corre en UTC).
+  const since = startOfDayAr(days - 1);
 
   const [revenueRows, manualRows, topProducts, categoryBreakdown] =
     await Promise.all([

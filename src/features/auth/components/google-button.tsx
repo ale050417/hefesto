@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { safeInternalPath } from "@/lib/safe-redirect";
 import { createClient } from "@/core/supabase/browser";
 
 /**
@@ -32,7 +33,7 @@ export function GoogleButton({
     setYendo(true);
     setError(null);
     const supabase = createClient();
-    const destino = next.startsWith("/") ? next : "/";
+    const destino = safeInternalPath(next);
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {

@@ -24,13 +24,12 @@ export const dynamic = "force-dynamic";
 export const GET = withApi("admin/consultas", async (request: Request) => {
   const auth = await requireApiPerm(request, "consultas", "ver");
   if ("response" in auth) return auth.response;
-  const [rows, chats] = await Promise.all([
-    listInquiries(),
-    // El chat es un agregado: si falla, la lista igual sale (sin numeritos).
-    chatSummaries(auth.user.id).catch(
-      () => new Map<string, { messages: number; unread: number }>(),
-    ),
-  ]);
+  const rows = await listInquiries();
+  // El chat es un agregado: si falla, la lista igual sale (sin numeritos).
+  const chats = await chatSummaries(
+    auth.user.id,
+    rows.map((r) => r.id),
+  ).catch(() => new Map<string, { messages: number; unread: number }>());
   return apiOk({
     // Cada consulta trae `chatMessages` y `chatUnread` (mensajes del chat y
     // cuántos le faltan leer a quien consulta).

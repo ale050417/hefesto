@@ -1,3 +1,4 @@
+import { round2 } from "@/lib/money";
 /**
  * Qué se le manda a MercadoPago para cobrar un pedido.
  *
@@ -34,8 +35,6 @@ export type MpItemsInput = {
   /** Envío cobrado, en pesos. 0 = retiro o envío a coordinar. */
   shippingCost: number;
 };
-
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 export function buildMpItems(input: MpItemsInput): MpItem[] {
   const subtotal = round2(

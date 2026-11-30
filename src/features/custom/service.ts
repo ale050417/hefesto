@@ -5,6 +5,7 @@ import {
   ValidationError,
 } from "@/core/errors";
 import { optimizeImage, uploadObject } from "@/core/storage";
+import { env } from "@/core/config/env";
 import * as repo from "./repository";
 import type { CustomRequestInput } from "./schemas";
 import { canQuote, canTransitionCustom } from "./transitions";
@@ -71,6 +72,12 @@ export async function sendMessage(params: {
   body: string;
   imageUrl?: string | null;
 }): Promise<CustomMessage> {
+  // Solo fotos subidas por uploadChatImage a ESTA solicitud: una URL externa
+  // le filtraría al dueño de ese servidor la IP del equipo al abrir el chat
+  // (o metería un link de phishing en el panel). Auditoría 2026-11-30.
+  if (params.imageUrl && !isOwnChatImage(params.requestId, params.imageUrl)) {
+    throw new ValidationError("La foto tiene que subirse desde el chat.");
+  }
   return repo.addMessage({
     requestId: params.requestId,
     fromStaff: params.fromStaff,
@@ -78,6 +85,13 @@ export async function sendMessage(params: {
     body: params.body,
     imageUrl: params.imageUrl ?? null,
   });
+}
+
+/** La URL es una foto del chat de esta solicitud, en nuestro bucket. */
+export function isOwnChatImage(requestId: string, url: string): boolean {
+  const root = env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/, "");
+  const base = `${root}/storage/v1/object/public/${CHAT_BUCKET}/custom/${requestId}/`;
+  return url.startsWith(base) && !url.slice(base.length).includes("/");
 }
 
 /** Optimiza (WebP) y sube una foto del chat; devuelve la URL pública. */

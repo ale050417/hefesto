@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { safeInternalPath } from "@/lib/safe-redirect";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoginForm } from "@/features/auth/components/login-form";
 
@@ -8,7 +9,7 @@ export default async function IngresarPage({
   searchParams: Promise<{ redirect?: string; error?: string }>;
 }) {
   const { redirect, error } = await searchParams;
-  const safe = redirect && redirect.startsWith("/") ? redirect : "/";
+  const safe = safeInternalPath(redirect);
   // Motivo que manda /auth/callback cuando el link del mail o el acceso con
   // Google falla. Sin esto el cliente veía "error" y nada más.
   const aviso = typeof error === "string" ? error.slice(0, 200) : null;

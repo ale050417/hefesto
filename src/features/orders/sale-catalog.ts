@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { saleUnitPrice } from "@/features/products/pricing";
 import type { ProductForSale } from "@/features/products/services/catalogService";
+import { round2 } from "@/lib/money";
 import { orderStatusSchema } from "./schemas";
 
 /**
@@ -21,8 +22,6 @@ import { orderStatusSchema } from "./schemas";
  *
  * La app nunca manda gramos ni carretes: el stock sale del catálogo.
  */
-
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /** Lo mínimo de un carrete para emparejar color de catálogo ↔ carrete. */
 export type SaleFilamentRef = { id: string; material: string; color: string };

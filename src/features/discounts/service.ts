@@ -1,6 +1,5 @@
 import type { CouponForValidation, CouponType } from "./types";
-
-const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+import { round2 } from "@/lib/money";
 
 /**
  * Descuento según el tipo (Strategy: % o fijo). Nunca supera el subtotal.

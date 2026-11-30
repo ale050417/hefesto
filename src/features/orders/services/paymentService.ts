@@ -92,6 +92,16 @@ export async function startMercadoPagoPayment(
   }
 }
 
+/** El pago alcanza para el pedido (ARS, sin faltante de más de $1). */
+export function paymentCoversOrder(
+  paid: { amount: number | null; currency: string | null },
+  orderTotal: number,
+): boolean {
+  if (paid.currency != null && paid.currency !== "ARS") return false;
+  if (paid.amount == null) return true; // MP no lo informó: no bloquear.
+  return paid.amount >= orderTotal - 1;
+}
+
 // Confirmación del pago (la dispara el webhook). Idempotente: si el pedido ya
 // salió de pending_payment, no hace nada.
 export type ConfirmPaymentDeps = {
@@ -123,10 +133,21 @@ const confirmDeps: ConfirmPaymentDeps = {
 export async function confirmOrderPayment(
   orderId: string,
   deps: ConfirmPaymentDeps = confirmDeps,
+  paid?: { amount: number | null; currency: string | null },
 ): Promise<Order> {
   const order = await deps.getOrder(orderId);
   if (!order) throw new OrderError("NOT_FOUND", "No encontramos el pedido.");
   if (order.status !== "pending_payment") return order;
+  // Defensa en profundidad (auditoría 2026-11-30): un pago aprobado con esta
+  // referencia pero por MENOS plata (preferencia vieja, pago parcial, otra
+  // integración de la cuenta) no confirma el pedido. Queda pendiente para
+  // revisarlo a mano; se cobra de más nunca bloquea.
+  if (paid && !paymentCoversOrder(paid, Number(order.total))) {
+    console.error(
+      `[webhook] pago no coincide con el pedido ${order.id}: ${paid.amount} ${paid.currency} vs ${order.total} ARS`,
+    );
+    return order;
+  }
 
   let updated: Order;
   try {

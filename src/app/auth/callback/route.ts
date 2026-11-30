@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/core/supabase/server";
 import { getProfileRoleById } from "@/features/auth/repository";
+import { safeInternalPath } from "@/lib/safe-redirect";
 import { siteUrl } from "@/lib/site";
 
 /**
@@ -26,7 +27,7 @@ export async function GET(request: Request) {
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
   const nextParam = searchParams.get("next");
-  const next = nextParam && nextParam.startsWith("/") ? nextParam : "/";
+  const next = safeInternalPath(nextParam);
 
   // Supabase también puede devolver el error directo en la URL (link vencido,
   // ya usado). Ese caso se muestra tal cual, sin intentar canjear nada.
