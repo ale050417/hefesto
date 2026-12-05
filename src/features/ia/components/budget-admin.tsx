@@ -151,6 +151,14 @@ export function ApiTotalCard({ api }: { api: ApiTotalView }) {
         >
           {saving ? "Guardando…" : "Guardar"}
         </button>
+        <a
+          href="https://platform.claude.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="btn btn-secondary btn-sm ml-auto"
+        >
+          Ver el saldo real en la consola
+        </a>
       </div>
       <p className="text-faint text-xs">
         Cuenta solo lo que se gasta desde esta pantalla. Los banners con IA y

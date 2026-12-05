@@ -102,6 +102,10 @@ export function IaChat({
   } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Arrastrar archivos al chat (pedido de Agustín). El contador evita que el
+  // recuadro parpadee al pasar por arriba de los elementos de adentro.
+  const [dragging, setDragging] = useState(false);
+  const dragDepth = useRef(0);
 
   const current = liveBudget ?? budget;
   const total = current ? current.limitUsd + current.topupUsd : 0;
@@ -116,6 +120,10 @@ export function IaChat({
 
   async function attach(files: FileList | null) {
     if (!files || files.length === 0) return;
+    if (attached.length >= 5) {
+      setError("Podés adjuntar hasta 5 archivos por mensaje.");
+      return;
+    }
     setError(null);
     setUploading(true);
     try {
@@ -322,7 +330,42 @@ export function IaChat({
       </aside>
 
       {/* Chat */}
-      <section className="ui-card flex h-[calc(100dvh-230px)] min-h-[460px] flex-col overflow-hidden p-0">
+      <section
+        className="ui-card relative flex h-[calc(100dvh-230px)] min-h-[460px] flex-col overflow-hidden p-0"
+        onDragEnter={(e) => {
+          if (!canWrite || !e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          dragDepth.current += 1;
+          setDragging(true);
+        }}
+        onDragOver={(e) => {
+          // Sin esto el navegador abre el archivo en vez de soltarlo acá.
+          if (e.dataTransfer.types.includes("Files")) e.preventDefault();
+        }}
+        onDragLeave={() => {
+          dragDepth.current = Math.max(0, dragDepth.current - 1);
+          if (dragDepth.current === 0) setDragging(false);
+        }}
+        onDrop={(e) => {
+          if (!e.dataTransfer.types.includes("Files")) return;
+          e.preventDefault();
+          dragDepth.current = 0;
+          setDragging(false);
+          if (canWrite) void attach(e.dataTransfer.files);
+        }}
+      >
+        {dragging ? (
+          <div
+            className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-lg border-2 border-dashed text-sm font-medium"
+            style={{
+              borderColor: "var(--gold)",
+              background: "rgba(var(--gold-rgb), 0.1)",
+              color: "var(--text)",
+            }}
+          >
+            Soltá los archivos para adjuntarlos (hasta 4 MB cada uno)
+          </div>
+        ) : null}
         {/* Saldo */}
         <div
           className="border-b px-4 py-3"
@@ -381,8 +424,8 @@ export function IaChat({
           {messages.length === 0 && !busy ? (
             <div className="text-dim mx-auto max-w-md py-10 text-center text-sm">
               Preguntá lo que quieras. Podés pedir un Excel, un PDF o un
-              documento, adjuntar una foto o un archivo, o pedir que busque algo
-              en la web.
+              documento, adjuntar una foto o un archivo (también arrastrándolo
+              acá), o pedir que busque algo en la web.
             </div>
           ) : null}
           {messages.map((m, i) => (
