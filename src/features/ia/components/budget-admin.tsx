@@ -56,25 +56,31 @@ export function BudgetAdmin({ staff }: { staff: StaffBudgetRow[] }) {
 
 function BudgetRowForm({ row }: { row: StaffBudgetRow }) {
   const router = useRouter();
-  const [limit, setLimit] = useState(String(row.status?.limitUsd ?? 50));
+  const [limit, setLimit] = useState(
+    row.status ? String(row.status.limitUsd) : "",
+  );
   const [day, setDay] = useState(String(row.renewalDay ?? 1));
   const [topup, setTopup] = useState("");
+  // Guardar tarda un par de segundos: el botón lo dice mientras tanto.
+  const [busy, setBusy] = useState<"save" | "topup" | "remove" | null>(null);
   const s = row.status;
 
   async function save() {
     const limitUsd = toNumber(limit);
     const renewalDay = Number(day);
-    if (!Number.isFinite(limitUsd) || limitUsd < 0) {
-      toast("El saldo mensual tiene que ser un número.", "danger");
+    if (limit.trim() === "" || !Number.isFinite(limitUsd) || limitUsd < 0) {
+      toast("Poné cuántos dólares por mes le das.", "danger");
       return;
     }
     if (!Number.isInteger(renewalDay) || renewalDay < 1 || renewalDay > 28) {
       toast("El día de renovación va del 1 al 28.", "danger");
       return;
     }
+    setBusy("save");
     const res = await runAction(() =>
       saveBudgetAction({ profileId: row.id, limitUsd, renewalDay }),
     );
+    setBusy(null);
     if (res.ok) {
       toast(`Saldo de ${row.name} guardado.`, "success");
       router.refresh();
@@ -87,9 +93,11 @@ function BudgetRowForm({ row }: { row: StaffBudgetRow }) {
       toast("Poné cuánto querés recargar.", "danger");
       return;
     }
+    setBusy("topup");
     const res = await runAction(() =>
       topupBudgetAction({ profileId: row.id, amountUsd }),
     );
+    setBusy(null);
     if (res.ok) {
       setTopup("");
       toast(`Le sumaste ${usd(amountUsd)} a ${row.name}.`, "success");
@@ -98,7 +106,9 @@ function BudgetRowForm({ row }: { row: StaffBudgetRow }) {
   }
 
   async function remove() {
+    setBusy("remove");
     const res = await runAction(() => removeBudgetAction(row.id));
+    setBusy(null);
     if (res.ok) {
       toast(`${row.name} ya no tiene acceso al asistente.`, "success");
       router.refresh();
@@ -124,6 +134,7 @@ function BudgetRowForm({ row }: { row: StaffBudgetRow }) {
           <input
             className="input py-2 text-sm"
             inputMode="decimal"
+            placeholder="0"
             value={limit}
             onChange={(e) => setLimit(e.target.value)}
           />
@@ -137,8 +148,13 @@ function BudgetRowForm({ row }: { row: StaffBudgetRow }) {
             onChange={(e) => setDay(e.target.value)}
           />
         </label>
-        <button type="button" className="btn btn-primary btn-sm" onClick={save}>
-          {s ? "Guardar" : "Dar acceso"}
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={busy !== null}
+          onClick={save}
+        >
+          {busy === "save" ? "Guardando…" : s ? "Guardar" : "Dar acceso"}
         </button>
         {s ? (
           <>
@@ -155,13 +171,15 @@ function BudgetRowForm({ row }: { row: StaffBudgetRow }) {
             <button
               type="button"
               className="btn btn-secondary btn-sm"
+              disabled={busy !== null}
               onClick={addTopup}
             >
-              Recargar
+              {busy === "topup" ? "Recargando…" : "Recargar"}
             </button>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
+              disabled={busy !== null}
               onClick={remove}
             >
               Quitar acceso
