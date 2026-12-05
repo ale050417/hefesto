@@ -6,6 +6,7 @@ import { runAction } from "@/lib/run-action";
 import { toast } from "@/stores/toastStore";
 import {
   removeBudgetAction,
+  saveApiTotalAction,
   saveBudgetAction,
   topupBudgetAction,
 } from "../actions";
@@ -25,6 +26,140 @@ const usd = (n: number) =>
     maximumFractionDigits: 2,
   })}`;
 const toNumber = (s: string) => Number(s.replace(",", "."));
+
+export type ApiTotalView = {
+  totalUsd: number;
+  renewalDay: number;
+  /** Lo gastado en el asistente por todo el equipo este mes. */
+  spentUsd: number;
+  byPerson: Array<{ name: string; spentUsd: number }>;
+  /** "AAAA-MM-DD" */
+  renewsOn: string;
+};
+
+const dayMonth = (key: string) => {
+  const [, m, d] = key.split("-");
+  return `${Number(d)}/${Number(m)}`;
+};
+
+/**
+ * Tu API del mes (solo el dueño): el total que tenés, cuánto de eso gastó el
+ * equipo en el asistente y quién. El total lo cargás vos; lo gastado es lo que
+ * midió el panel (la factura exacta está en la consola de Anthropic).
+ */
+export function ApiTotalCard({ api }: { api: ApiTotalView }) {
+  const router = useRouter();
+  const [total, setTotal] = useState(String(api.totalUsd));
+  const [day, setDay] = useState(String(api.renewalDay));
+  const [saving, setSaving] = useState(false);
+  const left = Math.max(0, api.totalUsd - api.spentUsd);
+  const pct =
+    api.totalUsd > 0 ? Math.min(100, (api.spentUsd / api.totalUsd) * 100) : 0;
+
+  async function save() {
+    const totalUsd = toNumber(total);
+    const renewalDay = Number(day);
+    if (total.trim() === "" || !Number.isFinite(totalUsd) || totalUsd < 0) {
+      toast("Poné cuántos dólares de API tenés por mes.", "danger");
+      return;
+    }
+    if (!Number.isInteger(renewalDay) || renewalDay < 1 || renewalDay > 28) {
+      toast("El día de renovación va del 1 al 28.", "danger");
+      return;
+    }
+    setSaving(true);
+    const res = await runAction(() =>
+      saveApiTotalAction({ totalUsd, renewalDay }),
+    );
+    setSaving(false);
+    if (res.ok) {
+      toast("Total de API guardado.", "success");
+      router.refresh();
+    }
+  }
+
+  return (
+    <section className="ui-card section-card grid gap-3 p-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-fg text-[15px] font-semibold">Tu API este mes</h2>
+        <span className="text-dim text-xs">
+          Se renueva el {dayMonth(api.renewsOn)}
+        </span>
+      </div>
+      <div className="flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <span className="text-[22px] font-semibold">{usd(left)}</span>
+        <span className="text-dim text-[13px]">
+          te quedan de {usd(api.totalUsd)} · el equipo gastó {usd(api.spentUsd)}{" "}
+          en el asistente
+        </span>
+      </div>
+      <div
+        className="h-2 overflow-hidden rounded-full"
+        style={{ background: "var(--hover)" }}
+        role="progressbar"
+        aria-label="API gastada este mes"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(pct)}
+      >
+        <div
+          className="h-full rounded-full"
+          style={{
+            width: `${pct}%`,
+            background: pct >= 90 ? "var(--danger)" : "var(--gold)",
+          }}
+        />
+      </div>
+      {api.byPerson.length > 0 ? (
+        <ul className="text-dim grid gap-1 text-[13px]">
+          {api.byPerson.map((p) => (
+            <li key={p.name} className="flex justify-between gap-4">
+              <span>{p.name}</span>
+              <span className="text-fg">{usd(p.spentUsd)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div className="text-dim text-[13px]">
+          Todavía nadie usó el asistente este mes.
+        </div>
+      )}
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="field w-36">
+          <span className="text-dim text-xs">Total por mes (US$)</span>
+          <input
+            className="input py-2 text-sm"
+            inputMode="decimal"
+            value={total}
+            onChange={(e) => setTotal(e.target.value)}
+          />
+        </label>
+        <label className="field w-36">
+          <span className="text-dim text-xs">Día de renovación</span>
+          <input
+            className="input py-2 text-sm"
+            inputMode="numeric"
+            value={day}
+            onChange={(e) => setDay(e.target.value)}
+          />
+        </label>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          disabled={saving}
+          onClick={save}
+        >
+          {saving ? "Guardando…" : "Guardar"}
+        </button>
+      </div>
+      <p className="text-faint text-xs">
+        Cuenta solo lo que se gasta desde esta pantalla. Los banners con IA y
+        cualquier otro uso de tu API no pasan por acá: el número exacto de la
+        cuenta está en la consola de Anthropic.
+      </p>
+    </section>
+  );
+}
 
 /**
  * Saldos del asistente IA (solo el dueño): cuánto tiene cada persona por mes,

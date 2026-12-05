@@ -3,7 +3,9 @@ import { requireStaff } from "@/core/auth/session";
 import { DegradedNotice } from "@/components/shared/degraded-notice";
 import { safeLoad } from "@/lib/safe-load";
 import {
+  ApiTotalCard,
   BudgetAdmin,
+  type ApiTotalView,
   type StaffBudgetRow,
 } from "@/features/ia/components/budget-admin";
 import { IaChat, type ChatMessageView } from "@/features/ia/components/ia-chat";
@@ -14,6 +16,7 @@ import {
   IA_EFFORT_IDS,
   IA_MODEL_IDS,
   keyToDate,
+  nextRenewalKey,
   periodStartKey,
   type IaEffort,
   type IaModel,
@@ -52,6 +55,22 @@ async function loadStaffBudgets(): Promise<StaffBudgetRow[]> {
   );
 }
 
+/** El total de API del dueño contra lo que gastó el equipo este mes. */
+async function loadApiTotal(): Promise<ApiTotalView> {
+  const api = await repo.getApiTotal();
+  const byPerson = await repo.sumSpentByPersonSince(
+    keyToDate(periodStartKey(api.renewalDay)),
+  );
+  return {
+    ...api,
+    spentUsd: byPerson.reduce((sum, p) => sum + p.spentUsd, 0),
+    byPerson: byPerson
+      .map((p) => ({ name: p.name ?? "Sin nombre", spentUsd: p.spentUsd }))
+      .sort((a, b) => b.spentUsd - a.spentUsd),
+    renewsOn: nextRenewalKey(api.renewalDay),
+  };
+}
+
 /**
  * Asistente IA con saldo (pedido de Ale, 2026-12-05): Claude de uso general
  * para el equipo. Cada persona ve su saldo y sus conversaciones; el dueño,
@@ -66,7 +85,7 @@ export default async function IaPage({
   const { c } = await searchParams;
   const admin = await isAdmin();
 
-  const [budgetR, chatsR, chatR, staffR] = await Promise.all([
+  const [budgetR, chatsR, chatR, staffR, apiR] = await Promise.all([
     safeLoad("ia:saldo", getBudgetStatus(user.id), null),
     safeLoad("ia:conversaciones", repo.listChats(user.id), []),
     safeLoad(
@@ -80,6 +99,11 @@ export default async function IaPage({
       "ia:equipo",
       admin ? loadStaffBudgets() : Promise.resolve([]),
       [] as StaffBudgetRow[],
+    ),
+    safeLoad(
+      "ia:total",
+      admin ? loadApiTotal() : Promise.resolve(null),
+      null as ApiTotalView | null,
     ),
   ]);
 
@@ -109,6 +133,7 @@ export default async function IaPage({
     budgetR.ok ? null : "tu saldo",
     chatsR.ok && chatR.ok && messagesR.ok ? null : "las conversaciones",
     staffR.ok ? null : "los saldos del equipo",
+    apiR.ok ? null : "tu total de API",
   ].filter((s): s is string => s !== null);
 
   return (
@@ -136,6 +161,7 @@ export default async function IaPage({
         initialEffort={effort}
       />
 
+      {admin && apiR.value ? <ApiTotalCard api={apiR.value} /> : null}
       {admin ? <BudgetAdmin staff={staffR.value} /> : null}
     </div>
   );

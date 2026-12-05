@@ -101,3 +101,24 @@ export async function removeBudgetAction(
     return { ok: false, error: toActionError(error) };
   }
 }
+
+const apiTotalSchema = z.object({
+  totalUsd: z.number().min(0).max(100_000),
+  renewalDay: z.number().int().min(1).max(28),
+});
+
+/** El total de API que el dueño tiene por mes y qué día se le renueva. */
+export async function saveApiTotalAction(
+  input: unknown,
+): Promise<ActionResult> {
+  if (!(await isAdmin())) return NOT_ALLOWED;
+  const parsed = apiTotalSchema.safeParse(input);
+  if (!parsed.success) return INVALID;
+  try {
+    await repo.saveApiTotal(parsed.data);
+    revalidatePath("/admin/ia");
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error: toActionError(error) };
+  }
+}

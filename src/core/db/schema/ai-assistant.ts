@@ -134,3 +134,29 @@ export const aiUsage = pgTable(
   },
   (t) => [index("ai_usage_profile_idx").on(t.profileId, t.createdAt)],
 );
+
+/**
+ * Lo que el dueño tiene de API por mes en total (fila única, id = 1). Es un
+ * dato que carga él para comparar contra lo gastado: la app no lo lee de
+ * Anthropic.
+ */
+export const aiSettings = pgTable(
+  "ai_settings",
+  {
+    id: integer("id").primaryKey().default(1),
+    totalUsd: numeric("total_usd", { precision: 10, scale: 2 })
+      .notNull()
+      .default("100"),
+    renewalDay: integer("renewal_day").notNull().default(1),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    check("ai_settings_single_row", sql`${t.id} = 1`),
+    check(
+      "ai_settings_renewal_day_valid",
+      sql`${t.renewalDay} BETWEEN 1 AND 28`,
+    ),
+  ],
+);

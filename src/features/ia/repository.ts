@@ -4,6 +4,7 @@ import {
   aiBudgets,
   aiChats,
   aiMessages,
+  aiSettings,
   aiUsage,
   profiles,
   type AiFileRef,
@@ -145,6 +146,53 @@ export async function insertUsage(values: {
     webSearches: u.webSearches,
     costUsd: u.costUsd.toFixed(6),
   });
+}
+
+/* ---------- Total de API del dueño ---------- */
+
+export type ApiTotal = { totalUsd: number; renewalDay: number };
+
+/** El total mensual que cargó el dueño (USD 100 y día 1 si nunca lo tocó). */
+export async function getApiTotal(): Promise<ApiTotal> {
+  const [row] = await db.select().from(aiSettings).limit(1);
+  return row
+    ? { totalUsd: Number(row.totalUsd), renewalDay: row.renewalDay }
+    : { totalUsd: 100, renewalDay: 1 };
+}
+
+export async function saveApiTotal(values: ApiTotal): Promise<void> {
+  const set = {
+    totalUsd: values.totalUsd.toFixed(2),
+    renewalDay: values.renewalDay,
+    updatedAt: new Date(),
+  };
+  await db
+    .insert(aiSettings)
+    .values({ id: 1, ...set })
+    .onConflictDoUpdate({ target: aiSettings.id, set });
+}
+
+/** Lo que gastó cada persona en el asistente desde una fecha. */
+export async function sumSpentByPersonSince(
+  since: Date,
+): Promise<
+  Array<{ profileId: string; name: string | null; spentUsd: number }>
+> {
+  const rows = await db
+    .select({
+      profileId: aiUsage.profileId,
+      name: profiles.fullName,
+      total: sql<string>`sum(${aiUsage.costUsd})`,
+    })
+    .from(aiUsage)
+    .innerJoin(profiles, eq(profiles.id, aiUsage.profileId))
+    .where(gte(aiUsage.createdAt, since))
+    .groupBy(aiUsage.profileId, profiles.fullName);
+  return rows.map((r) => ({
+    profileId: r.profileId,
+    name: r.name,
+    spentUsd: Number(r.total),
+  }));
 }
 
 /* ---------- Conversaciones ---------- */
