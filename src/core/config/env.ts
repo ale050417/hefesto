@@ -53,6 +53,11 @@ const envSchema = z.object({
   ANTHROPIC_MODEL: z.string().optional(),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().optional(),
+  // Asistente IA con saldo del equipo (features/ia, 2026-12-05). Key de un
+  // workspace APARTE en la consola de Anthropic, con su propio tope mensual:
+  // así lo que gasta el operador no se mezcla con el resto. Sin ella, la
+  // pantalla avisa que falta configurar.
+  ANTHROPIC_OPERATOR_API_KEY: z.string().optional(),
   // Foto de producto con IA (features/products/ai-image, 2026-10-21): FLUX.2
   // klein en Cloudflare Workers AI, capa gratuita (10.000 neurons/día, sin
   // tarjeta). Sin estas dos, el botón "Generar con IA" avisa cómo configurarlo.

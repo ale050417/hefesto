@@ -6895,3 +6895,87 @@ td[role="checkbox"]:focus-visible .check {
   --font-sora: "Sora Variable", system-ui, sans-serif;
   --font-orbitron: "Orbitron Variable", system-ui, sans-serif;
 }
+
+/* Respuestas del Asistente IA (/admin/ia): markdown de Claude. */
+.ia-md {
+  overflow-wrap: anywhere;
+}
+.ia-md > * + * {
+  margin-top: 0.7em;
+}
+.ia-md h1,
+.ia-md h2,
+.ia-md h3,
+.ia-md h4 {
+  font-weight: 650;
+  line-height: 1.3;
+  margin-top: 1.1em;
+}
+.ia-md h1 {
+  font-size: 1.25em;
+}
+.ia-md h2 {
+  font-size: 1.15em;
+}
+.ia-md h3,
+.ia-md h4 {
+  font-size: 1.05em;
+}
+.ia-md ul,
+.ia-md ol {
+  padding-left: 1.4em;
+}
+.ia-md ul {
+  list-style: disc;
+}
+.ia-md ol {
+  list-style: decimal;
+}
+.ia-md li + li {
+  margin-top: 0.25em;
+}
+.ia-md a {
+  color: var(--gold);
+  text-decoration: underline;
+}
+.ia-md code {
+  background: var(--hover);
+  border-radius: 4px;
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+}
+.ia-md pre {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  overflow-x: auto;
+}
+.ia-md pre code {
+  background: none;
+  padding: 0;
+}
+.ia-md blockquote {
+  border-left: 3px solid var(--border-strong);
+  padding-left: 0.9em;
+  color: var(--text-dim);
+}
+.ia-md table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.93em;
+}
+.ia-md th,
+.ia-md td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+}
+.ia-md th {
+  background: var(--hover);
+  font-weight: 600;
+}
+.ia-md hr {
+  border-color: var(--border);
+}

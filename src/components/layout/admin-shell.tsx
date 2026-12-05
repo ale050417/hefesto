@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { Sidebar } from "./sidebar";
 import { BrandMark } from "./brand-mark";
@@ -40,6 +41,7 @@ export function AdminShell({
   user?: { name: string; role: string } | null;
   children: ReactNode;
 }) {
+  const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   // Colapsar el sidebar en desktop: el burger lo oculta/muestra para "ver mejor".
   // La preferencia se lee de localStorage en el INICIALIZADOR del useState (un
@@ -200,7 +202,8 @@ export function AdminShell({
       <CommandPalette perms={perms} />
 
       {/* Asistente IA del negocio (burbuja flotante, solo en el admin) */}
-      <AssistantWidget />
+      {/* En el chat del Asistente IA la burbuja taparía el botón Enviar. */}
+      {pathname.startsWith("/admin/ia") ? null : <AssistantWidget />}
     </div>
   );
 }
