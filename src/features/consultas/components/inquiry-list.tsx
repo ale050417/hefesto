@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { SharePhotoButton } from "@/components/shared/share-photo-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Modal } from "@/components/ui/modal";
 import { useCan } from "@/components/auth/perms-provider";
@@ -463,14 +464,18 @@ export function InquiryList({
               alt=""
               className="max-h-[70vh] w-auto max-w-full rounded-md"
             />
-            <a
-              href={zoom}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-ghost btn-sm"
-            >
-              Abrir en tamaño completo
-            </a>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              {/* Para pasarle la foto al cliente como imagen, no como link. */}
+              <SharePhotoButton url={zoom} name="hefesto-3d" />
+              <a
+                href={zoom}
+                target="_blank"
+                rel="noreferrer"
+                className="btn btn-ghost btn-sm"
+              >
+                Abrir en tamaño completo
+              </a>
+            </div>
           </div>
         ) : null}
       </Modal>

@@ -34,6 +34,7 @@ export function ProductInfo({
   onVariantChange,
   isVidriera = false,
   whatsappPhone = null,
+  shareImage,
 }: {
   product: ProductInfoData;
   /** Avisa el color elegido (para que la galería salte a su foto). */
@@ -43,6 +44,8 @@ export function ProductInfo({
   /** Vidriera digital: "Consultar por WhatsApp" en vez de comprar online. */
   isVidriera?: boolean;
   whatsappPhone?: string | null;
+  /** Foto que manda "Compartir" (la que se está viendo); si no, la portada. */
+  shareImage?: string | null;
 }) {
   const choice = useProductChoice(product);
   const { unitPrice, qty, hasColorPrice, selected, color, buildItem } = choice;
@@ -145,6 +148,7 @@ export function ProductInfo({
           name={product.name}
           slug={product.slug}
           price={formatPrice(unitPrice)}
+          image={shareImage ?? product.image}
         />
       </div>
 

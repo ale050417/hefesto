@@ -51,6 +51,9 @@ export function ProductShowcase({
         onVariantChange={jumpTo}
         isVidriera={isVidriera}
         whatsappPhone={whatsappPhone}
+        // "Compartir" manda la foto que la persona está mirando (el color
+        // elegido), no siempre la portada.
+        shareImage={images[activeIndex]?.url ?? null}
       />
     </div>
   );

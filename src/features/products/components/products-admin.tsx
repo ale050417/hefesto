@@ -386,6 +386,7 @@ export function ProductsAdmin({
                   <ShareProductIcon
                     name={p.name}
                     slug={p.slug}
+                    image={p.primaryImage}
                     price={formatPrice(p.salePrice ?? p.price)}
                     className="grid place-items-center rounded-full border border-[var(--border)] text-[var(--text-dim)] backdrop-blur transition-colors hover:text-[var(--success)]"
                     style={{
@@ -546,6 +547,7 @@ export function ProductsAdmin({
                           <ShareProductIcon
                             name={p.name}
                             slug={p.slug}
+                            image={p.primaryImage}
                             price={formatPrice(p.salePrice ?? p.price)}
                             className="btn-icon btn-ghost hover:text-[var(--success)]"
                           />
