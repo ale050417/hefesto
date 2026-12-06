@@ -1,3 +1,4 @@
+import { createECDH } from "node:crypto";
 import webpush from "web-push";
 import { activeKinds, type AdminNotificationKind } from "./kinds";
 import * as repo from "./repository";
@@ -12,7 +13,8 @@ import * as repo from "./repository";
  * pueden ver ese tipo, no lo apagaron y no son quien lo generó.
  *
  * Necesita NEXT_PUBLIC_VAPID_PUBLIC_KEY y VAPID_PRIVATE_KEY. Sin esas claves
- * no se manda nada y la campana sigue funcionando como siempre.
+ * (o si no son pareja) no se manda nada, la campana sigue funcionando como
+ * siempre y el panel no ofrece activar los avisos en el dispositivo.
  */
 
 /** Tope: mandar avisos nunca demora la operación que los dispara. */
@@ -20,11 +22,35 @@ const SEND_TIMEOUT_MS = 4_000;
 
 let configured: boolean | null = null;
 
+/**
+ * ¿La clave privada es la pareja de la pública? Pura: se testea.
+ *
+ * `web-push` solo revisa el FORMATO de cada clave. Con dos claves válidas pero
+ * de pares distintos (una mal copiada al cargarlas en Vercel) el navegador se
+ * suscribe sin problema y el servicio de avisos rechaza cada envío: nadie
+ * recibe nada y no aparece ningún error a la vista (2026-12-06).
+ */
+export function vapidKeysMatch(publicKey: string, privateKey: string): boolean {
+  try {
+    const ecdh = createECDH("prime256v1");
+    ecdh.setPrivateKey(Buffer.from(privateKey, "base64url"));
+    return ecdh.getPublicKey().equals(Buffer.from(publicKey, "base64url"));
+  } catch {
+    return false;
+  }
+}
+
 function configure(): boolean {
   if (configured !== null) return configured;
   const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return (configured = false);
+  if (!vapidKeysMatch(publicKey, privateKey)) {
+    console.error(
+      "[push] VAPID_PRIVATE_KEY no es la pareja de NEXT_PUBLIC_VAPID_PUBLIC_KEY: no se pueden mandar avisos.",
+    );
+    return (configured = false);
+  }
   try {
     webpush.setVapidDetails(
       // Contacto que exige el estándar: una URL https (o un mailto:).

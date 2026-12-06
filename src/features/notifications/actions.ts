@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getCurrentUser } from "@/core/auth/session";
 import { getResolveInputForUser } from "@/core/auth/permissions";
 import type { KindPref } from "./kinds";
+import { pushConfigured } from "./push";
 import {
   getAdminNotifications,
   getNotifications,
@@ -88,6 +89,16 @@ export async function saveNotificationPrefsAction(
     console.error("[notif] no se pudieron guardar las preferencias:", e);
     return { ok: false };
   }
+}
+
+/**
+ * ¿El servidor puede mandar avisos al dispositivo? (las dos claves cargadas y
+ * que sean pareja). El panel solo ofrece "Activar avisos" si es así: activarlos
+ * sin que el servidor pueda enviar era un error silencioso (2026-12-06).
+ */
+export async function getPushServerReadyAction(): Promise<boolean> {
+  const me = await staff();
+  return me ? pushConfigured() : false;
 }
 
 const subscriptionSchema = z.object({

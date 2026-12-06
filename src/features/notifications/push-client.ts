@@ -1,5 +1,6 @@
 import {
   deletePushSubscriptionAction,
+  getPushServerReadyAction,
   savePushSubscriptionAction,
 } from "./actions";
 
@@ -9,7 +10,8 @@ import {
  *
  * - "unsupported": el navegador no puede (ej. iPhone sin instalar la web en
  *   la pantalla de inicio).
- * - "unconfigured": al servidor le faltan las claves para mandar avisos.
+ * - "unconfigured": al servidor le faltan las claves para mandar avisos (o
+ *   están mal cargadas).
  * - "denied": la persona (o el navegador) bloqueó los avisos de este sitio.
  * - "off" / "on": se puede activar / está activado.
  */
@@ -22,6 +24,21 @@ export type PushState =
 
 const SW_URL = "/sw.js";
 const PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
+
+let serverReady: Promise<boolean> | null = null;
+
+/**
+ * ¿El servidor puede enviar? Se pregunta una vez por carga del panel. Si no se
+ * pudo preguntar (se cortó la red) no se frena a la persona: se reintenta la
+ * próxima vez.
+ */
+function pushServerReady(): Promise<boolean> {
+  serverReady ??= getPushServerReadyAction().catch(() => {
+    serverReady = null;
+    return true;
+  });
+  return serverReady;
+}
 
 function supported(): boolean {
   return (
@@ -59,6 +76,7 @@ export async function getPushState(): Promise<PushState> {
   if (!supported()) return "unsupported";
   if (!PUBLIC_KEY) return "unconfigured";
   if (Notification.permission === "denied") return "denied";
+  if (!(await pushServerReady())) return "unconfigured";
   try {
     const sub = await currentSubscription();
     if (sub && Notification.permission === "granted") {
