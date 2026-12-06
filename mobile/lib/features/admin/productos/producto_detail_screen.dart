@@ -237,6 +237,7 @@ class _Actions extends StatelessWidget {
             name: p.name,
             link: '${AppConfig.siteUrl}/producto/${p.slug}',
             price: formatPrice(p.isOnSale ? (p.salePrice ?? p.price) : p.price),
+            imageUrl: p.primaryImage?.url,
           ),
           icon: const Icon(Icons.share_rounded, size: 18),
           label: const Text('Compartir'),

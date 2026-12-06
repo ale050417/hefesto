@@ -160,3 +160,7 @@ proyecto (Authentication):
   no hace falta ningún permiso (se usa el selector de fotos del sistema).
   Los audios, videos y PDF de una consulta se eligen con el selector de
   archivos del sistema, que no pide permisos en ninguno de los dos.
+- Compartir una foto (de un producto o de una consulta) usa la hoja de
+  compartir del sistema, que tampoco pide permisos. La única excepción es
+  iPhone si ahí se elige «Guardar imagen»: pide permiso para agregar la foto a
+  la galería (texto `NSPhotoLibraryAddUsageDescription` de `Info.plist`).

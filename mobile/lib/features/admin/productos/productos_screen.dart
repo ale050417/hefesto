@@ -599,6 +599,7 @@ class ProductTile extends ConsumerWidget {
                       name: row.name,
                       link: '${AppConfig.siteUrl}/producto/${row.slug}',
                       price: formatPrice(row.effectivePrice),
+                      imageUrl: row.imageUrl,
                     );
                   case 'featured':
                     toggleFeatured(context, id: row.id, value: !row.isFeatured);

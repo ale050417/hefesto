@@ -1,9 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../share/share_photo.dart';
 import '../theme/app_theme.dart';
 import 'skeleton.dart';
 
@@ -350,19 +353,53 @@ Future<bool> openWhatsapp(String? phone, String message) {
   return openUrl(digits.isEmpty ? 'https://wa.me/?text=$text' : 'https://wa.me/$digits?text=$text');
 }
 
-/// Comparte un producto por WhatsApp (pedido de Antonella, 2026-11-18): abre
-/// WhatsApp SIN número, para elegir a quién mandárselo, con el nombre, el
-/// precio y el link de la tienda ya escritos. Mismo texto que la web
-/// (src/features/products/share.ts). Avisa si no se pudo abrir.
+/// Texto que acompaña a un producto compartido: nombre, precio (si se pasa) y
+/// el link de la tienda. El mismo de la web (src/features/products/share.ts).
+String productShareText({required String name, required String link, String? price}) {
+  final head = price == null ? name : '$name — $price';
+  return '$head\n$link';
+}
+
+/// Comparte un producto (pedido de Antonella, 2026-11-18). Con [imageUrl]
+/// manda la FOTO (pedido de Ale, 2026-12-06: "que se reenvíe la imagen, no un
+/// link"): se abre la hoja de compartir del teléfono con la foto y, de
+/// comentario, el nombre, el precio y el link. Sin foto —o si no se pudo
+/// preparar— abre WhatsApp SIN número con ese mismo texto, como antes.
 Future<void> shareProductOnWhatsapp(
   BuildContext context, {
   required String name,
   required String link,
   String? price,
+  String? imageUrl,
 }) async {
   final messenger = ScaffoldMessenger.of(context);
-  final head = price == null ? name : '$name — $price';
-  final ok = await openWhatsapp(null, '$head\n$link');
+  // El lugar del botón se pide antes de esperar nada (lo usa la hoja en iPad).
+  final origin = shareOriginOf(context);
+  final text = productShareText(name: name, link: link, price: price);
+  // En los tests no hay red ni teléfono (ver debugDisableNetworkImages).
+  final withPhoto =
+      imageUrl != null && imageUrl.isNotEmpty && (!debugDisableNetworkImages || debugSharePhotoOverride != null);
+  if (withPhoto) {
+    // En iPhone, WhatsApp se queda con la foto y descarta el texto: queda
+    // copiado para pegarlo como comentario.
+    final ios = defaultTargetPlatform == TargetPlatform.iOS;
+    if (ios) await Clipboard.setData(ClipboardData(text: text));
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Preparando la foto…'), duration: Duration(seconds: 3)));
+    final outcome = await sharePhoto(url: imageUrl, name: name, text: text, origin: origin);
+    messenger.hideCurrentSnackBar();
+    if (outcome != PhotoShare.failed) {
+      if (ios && outcome == PhotoShare.shared) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Si la foto salió sin texto, pegalo: quedó copiado.')),
+        );
+      }
+      return;
+    }
+    // Sin la foto (sin conexión, archivo raro): el texto con el link.
+  }
+  final ok = await openWhatsapp(null, text);
   if (!ok) {
     messenger.showSnackBar(const SnackBar(content: Text('No pudimos abrir WhatsApp.')));
   }

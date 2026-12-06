@@ -53,6 +53,12 @@ dependencies:
   # 11.x a propósito: desde la 12 el plugin exige iOS 14 y el proyecto apunta a
   # iOS 13 (ver README, "iPhone"). Subirlo junto con IPHONEOS_DEPLOYMENT_TARGET.
   file_picker: ^11.0.3
+  # Compartir la FOTO de un producto o de una consulta por la hoja del teléfono
+  # (pedido de Ale, 2026-12-06). La 12.x corre desde iOS 12.
+  share_plus: ^12.0.2
+  # El caché de fotos que ya usa cached_network_image: de ahí sale la foto que
+  # se comparte, sin bajarla de nuevo. Queda en la versión que ya estaba.
+  flutter_cache_manager: ^3.4.6
 dev_dependencies:
   flutter_test:
     sdk: flutter

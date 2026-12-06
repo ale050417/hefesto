@@ -5,6 +5,7 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../share/share_photo.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 
@@ -39,7 +40,8 @@ class PhotoStrip extends StatelessWidget {
 }
 
 /// Fotos a pantalla completa: se pasa de una a otra deslizando y se agranda
-/// con dos dedos (hasta 5×) para ver el detalle de una pieza.
+/// con dos dedos (hasta 5×) para ver el detalle de una pieza. Desde la barra se
+/// comparte la foto que se está viendo (como imagen, no como link).
 class PhotoViewerScreen extends StatefulWidget {
   const PhotoViewerScreen({super.key, required this.urls, this.initial = 0});
   final List<String> urls;
@@ -52,11 +54,31 @@ class PhotoViewerScreen extends StatefulWidget {
 class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
   late final PageController _pages = PageController(initialPage: widget.initial);
   late int _index = widget.initial;
+  bool _sharing = false;
 
   @override
   void dispose() {
     _pages.dispose();
     super.dispose();
+  }
+
+  /// Manda la foto que se está viendo por la hoja de compartir del teléfono
+  /// (pedido de Ale, 2026-12-06: pasarle la foto al cliente como imagen).
+  Future<void> _share(BuildContext button) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final origin = shareOriginOf(button);
+    setState(() => _sharing = true);
+    // En los tests no hay red ni teléfono (ver debugDisableNetworkImages).
+    final outcome = debugDisableNetworkImages && debugSharePhotoOverride == null
+        ? PhotoShare.failed
+        : await sharePhoto(url: widget.urls[_index], name: 'hefesto-3d', origin: origin);
+    if (!mounted) return;
+    setState(() => _sharing = false);
+    if (outcome == PhotoShare.failed) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('No se pudo compartir la foto.')));
+    }
   }
 
   @override
@@ -72,7 +94,18 @@ class _PhotoViewerScreenState extends State<PhotoViewerScreen> {
       ],
     );
     return Scaffold(
-      appBar: AppBar(title: Text(n > 1 ? 'Foto ${_index + 1} de $n' : 'Foto')),
+      appBar: AppBar(
+        title: Text(n > 1 ? 'Foto ${_index + 1} de $n' : 'Foto'),
+        actions: [
+          Builder(
+            builder: (button) => IconButton(
+              tooltip: 'Compartir foto',
+              onPressed: _sharing ? null : () => _share(button),
+              icon: const Icon(Icons.share_rounded),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         top: false,
         child: PageView.builder(
