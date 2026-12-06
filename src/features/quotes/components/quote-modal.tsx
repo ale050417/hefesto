@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import {
   buildQuoteText,
   parseColorList,
+  suggestQuoteTotal,
   type QuoteDefaults,
   type QuoteDraft,
   type QuotePrice,
@@ -137,6 +138,13 @@ function QuoteForm({
   const [dims, setDims] = useState(initial.dimensions.join("\n"));
   const [dimsInImage, setDimsInImage] = useState(!!initial.dimensionsNote);
   const [rows, setRows] = useState<PriceRow[]>(toRows(initial.prices));
+  const [qty, setQty] = useState(String(initial.quantity ?? 1));
+  // El total (y la seña sobre él) sale del precio × cantidad, salvo que se
+  // escriba a mano o venga dado (una venta ya trae el total cobrado).
+  const [totalManual, setTotalManual] = useState(initial.total != null);
+  const [totalText, setTotalText] = useState(
+    initial.total != null ? String(Math.round(initial.total)) : "",
+  );
   const [colors, setColors] = useState(initial.colors.join(", "));
   const [depositOn, setDepositOn] = useState(initial.depositPct != null);
   const [depositPct, setDepositPct] = useState(
@@ -156,6 +164,39 @@ function QuoteForm({
   const [dNotes, setDNotes] = useState(defaults.notes.join("\n"));
   const [saving, setSaving] = useState(false);
 
+  const prices = useMemo<QuotePrice[]>(
+    () =>
+      rows
+        .map((r) => ({
+          label: r.label,
+          amount: Number(r.amount.replace(/[^\d]/g, "")),
+          suffix: r.suffix.trim() || undefined,
+        }))
+        .filter((p) => p.amount > 0),
+    [rows],
+  );
+  const quantity = Math.max(
+    1,
+    Math.round(Number(qty.replace(/[^\d]/g, "")) || 1),
+  );
+  // Sin escribirlo a mano: el precio que corresponde × cantidad. Con varios
+  // precios (tamaños, colores) no hay sugerencia: se escribe el total.
+  const suggestion = useMemo(
+    () => suggestQuoteTotal(prices, quantity),
+    [prices, quantity],
+  );
+  const autoTotal = suggestion?.amount ?? 0;
+  const total = totalManual
+    ? Number(totalText.replace(/[^\d]/g, "")) || 0
+    : autoTotal;
+  const totalHint = totalManual
+    ? "Este total no cambia solo. «Recalcular» lo vuelve a sacar del precio × cantidad."
+    : suggestion
+      ? `Sale de «${suggestion.label}» × ${quantity}. Si no coincide, escribilo.`
+      : prices.length > 1
+        ? "Hay más de un precio: escribí el total para que la seña salga en pesos."
+        : "Cargá un precio o escribí el total.";
+
   const draft = useMemo<QuoteDraft>(
     () => ({
       product,
@@ -166,13 +207,9 @@ function QuoteForm({
             .map((l) => l.trim())
             .filter(Boolean),
       dimensionsNote: dimsInImage ? "En la imagen adjuntada." : undefined,
-      prices: rows
-        .map((r) => ({
-          label: r.label,
-          amount: Number(r.amount.replace(/[^\d]/g, "")),
-          suffix: r.suffix.trim() || undefined,
-        }))
-        .filter((p) => p.amount > 0),
+      prices,
+      quantity,
+      total,
       colors: parseColorList(colors),
       depositPct: depositOn ? Number(depositPct) || 0 : null,
       depositText,
@@ -183,7 +220,9 @@ function QuoteForm({
       product,
       dims,
       dimsInImage,
-      rows,
+      prices,
+      quantity,
+      total,
       colors,
       depositOn,
       depositPct,
@@ -347,6 +386,52 @@ function QuoteForm({
             >
               + Por cantidad
             </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-[110px_1fr] gap-2">
+          <div className="field">
+            <label htmlFor="q-qty">Cantidad</label>
+            <input
+              id="q-qty"
+              className="input"
+              inputMode="numeric"
+              value={qty}
+              onChange={(e) => setQty(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="q-total">Total a pagar</label>
+            <div className="flex gap-2">
+              <input
+                id="q-total"
+                className="input"
+                inputMode="numeric"
+                value={
+                  totalManual
+                    ? totalText
+                    : autoTotal > 0
+                      ? String(autoTotal)
+                      : ""
+                }
+                onChange={(e) => {
+                  setTotalText(e.target.value);
+                  setTotalManual(true);
+                }}
+              />
+              {totalManual ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setTotalManual(false)}
+                >
+                  Recalcular
+                </button>
+              ) : null}
+            </div>
+            <div className="text-faint text-[11.5px] leading-snug">
+              {totalHint}
+            </div>
           </div>
         </div>
 

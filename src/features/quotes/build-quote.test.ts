@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_QUOTE_DEFAULTS,
   buildQuoteText,
+  depositAmount,
   dimensionLines,
+  suggestQuoteTotal,
   parseColorList,
   pricesFromProduct,
 } from "./build-quote";
@@ -116,6 +118,115 @@ describe("buildQuoteText", () => {
     );
     expect(text).toContain("💸 SEÑA: 30%\nSeña para empezar.");
     expect(text.endsWith("📌 Nota uno\n\nEntrega en 5 días.")).toBe(true);
+  });
+});
+
+describe("total y seña", () => {
+  const base = {
+    product: "Trofeo",
+    dimensions: [],
+    prices: [{ label: "Precio", amount: 8000 }],
+    colors: [],
+    notes: [],
+  };
+
+  it("con seña: el total y la seña van juntos bajo SEÑA, sin repetir el total en PRECIO", () => {
+    const text = buildQuoteText(
+      { ...base, total: 8000, depositPct: 50, depositText: "Seña." },
+      DEFAULT_QUOTE_DEFAULTS,
+    );
+    expect(text).toContain("💰 PRECIO\n* Precio: $ 8.000");
+    expect(text).toContain(
+      "💸 SEÑA: 50%\n* Total: $ 8.000\n* Seña a pagar: $ 4.000\nSeña.",
+    );
+    expect(text.match(/Total/g)).toHaveLength(1);
+  });
+
+  it("sin seña: el total va en PRECIO", () => {
+    const text = buildQuoteText(
+      { ...base, total: 16000, quantity: 2, depositPct: null, depositText: "" },
+      DEFAULT_QUOTE_DEFAULTS,
+    );
+    expect(text).toContain("* Precio: $ 8.000\n* Total (2 unidades): $ 16.000");
+    expect(text).not.toContain("SEÑA");
+  });
+
+  it("sin total no muestra ni la seña en pesos", () => {
+    const text = buildQuoteText(
+      { ...base, total: null, depositPct: 50, depositText: "Seña." },
+      DEFAULT_QUOTE_DEFAULTS,
+    );
+    expect(text).toContain("💸 SEÑA: 50%\nSeña.");
+    expect(text).not.toContain("Seña a pagar");
+  });
+
+  it("la seña redondea a pesos enteros", () => {
+    expect(depositAmount(2501, 50)).toBe(1251);
+    expect(depositAmount(10000, 30)).toBe(3000);
+  });
+});
+
+describe("suggestQuoteTotal", () => {
+  const unit = { label: "Precio (Por unidad)", amount: 2500, suffix: "c/u" };
+  const from10 = {
+    label: "Precio (A partir de 10 unidades)",
+    amount: 1200,
+    suffix: "c/u",
+  };
+  const from50 = {
+    label: "Precio (a partir de 50 unidades)",
+    amount: 900,
+    suffix: "c/u",
+  };
+
+  it("un solo precio: precio × cantidad", () => {
+    expect(suggestQuoteTotal([{ label: "Precio", amount: 8000 }], 1)).toEqual({
+      amount: 8000,
+      label: "Precio",
+    });
+    expect(suggestQuoteTotal([unit], 4)).toEqual({
+      amount: 10000,
+      label: "Precio (Por unidad)",
+    });
+  });
+
+  it("con escalones usa el más alto que la cantidad alcanza", () => {
+    const prices = [unit, from50, from10];
+    // No llega a 10: precio por unidad.
+    expect(suggestQuoteTotal(prices, 9)?.amount).toBe(22500);
+    // Justo 10 y entre 10 y 49: el escalón de 10.
+    expect(suggestQuoteTotal(prices, 10)).toEqual({
+      amount: 12000,
+      label: "Precio (A partir de 10 unidades)",
+    });
+    expect(suggestQuoteTotal(prices, 49)?.amount).toBe(58800);
+    // 50 o más: el de 50, aunque esté escrito en minúscula y antes en la lista.
+    expect(suggestQuoteTotal(prices, 60)).toEqual({
+      amount: 54000,
+      label: "Precio (a partir de 50 unidades)",
+    });
+  });
+
+  it("varios precios base (tamaños, colores) o ninguno: sin sugerencia", () => {
+    expect(
+      suggestQuoteTotal(
+        [
+          { label: "Precio (Chico)", amount: 800 },
+          { label: "Precio (Grande)", amount: 1500 },
+        ],
+        2,
+      ),
+    ).toBeNull();
+    expect(suggestQuoteTotal([], 3)).toBeNull();
+    // Solo escalones, sin precio base: tampoco.
+    expect(suggestQuoteTotal([from10], 12)).toBeNull();
+    // Un precio en cero no cuenta como precio.
+    expect(suggestQuoteTotal([{ label: "Precio", amount: 0 }], 1)).toBeNull();
+  });
+
+  it("una cantidad rara cuenta como 1", () => {
+    expect(suggestQuoteTotal([unit], 0)?.amount).toBe(2500);
+    expect(suggestQuoteTotal([unit], Number.NaN)?.amount).toBe(2500);
   });
 });
 

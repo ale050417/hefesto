@@ -3,15 +3,28 @@ import { DEFAULT_QUOTE_DEFAULTS } from "@/features/quotes/build-quote";
 import { buildInquiryMessage } from "./message";
 
 describe("buildInquiryMessage", () => {
-  it("una unidad: precio simple, sin total ni c/u", () => {
+  it("una unidad: precio simple, sin c/u; total y seña (la mitad) para saber cuánto señar", () => {
     const text = buildInquiryMessage(
       { title: "Llavero APL", quantity: 1, unitPrice: 2500 },
       DEFAULT_QUOTE_DEFAULTS,
     );
     expect(text).toContain("PRODUCTO : Llavero APL");
     expect(text).toContain("* Precio: $ 2.500");
-    expect(text).not.toContain("Total");
-    expect(text).toContain("💸 SEÑA: 50%");
+    expect(text).not.toContain("c/u");
+    expect(text).toContain(
+      "💸 SEÑA: 50%\n* Total: $ 2.500\n* Seña a pagar: $ 1.250\n",
+    );
+    expect(text.match(/Total/g)).toHaveLength(1);
+  });
+
+  it("la seña se calcula sobre el total ya multiplicado por la cantidad", () => {
+    const text = buildInquiryMessage(
+      { title: "Llavero APL", quantity: 3, unitPrice: 2501 },
+      DEFAULT_QUOTE_DEFAULTS,
+    );
+    // 2.501 × 3 = 7.503 → seña del 50% = 3.751,5 → redondea a 3.752.
+    expect(text).toContain("* Total (3 unidades): $ 7.503");
+    expect(text).toContain("* Seña a pagar: $ 3.752");
   });
 
   it("varias unidades: precio por unidad, total y precio por cantidad", () => {

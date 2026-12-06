@@ -104,10 +104,15 @@ export function draftFromSale(
       ...items.map((i) => (i.color ?? "").trim()).filter(Boolean),
     ]),
   ];
+  // El total de la venta es lo que se cobró: se usa tal cual, y la cantidad
+  // sale de la pieza si fue una sola.
+  const single = items.length === 1 ? items[0] : undefined;
   return {
     ...emptyDraft(defaults),
     product,
     prices,
     colors,
+    quantity: single ? Math.max(1, single.quantity) : 1,
+    total: o.total > 0 ? o.total : null,
   };
 }

@@ -36,10 +36,6 @@ export function buildInquiryMessage(
       amount: input.unitPrice,
       suffix: "c/u",
     });
-    prices.push({
-      label: `Total (${qty} unidades)`,
-      amount: input.unitPrice * qty,
-    });
   } else {
     prices.push({ label: "Precio", amount: input.unitPrice });
   }
@@ -63,6 +59,9 @@ export function buildInquiryMessage(
       dimensions: dimensionLines(input.dimensions),
       prices,
       colors: parseColorList(input.colors),
+      // El total (y la seña sobre él) es lo que el cliente tiene que pagar.
+      quantity: qty,
+      total: input.unitPrice * qty,
       depositPct: defaults.depositPct,
       depositText: defaults.depositText,
       notes: defaults.notes,

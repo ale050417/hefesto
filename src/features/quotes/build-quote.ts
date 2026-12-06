@@ -50,6 +50,14 @@ export type QuoteDraft = {
   notes: string[];
   /** Texto libre al final (opcional). */
   extra?: string;
+  /** Cantidad de piezas (1 si no se indica). Solo cambia el rótulo del total. */
+  quantity?: number;
+  /**
+   * Total a pagar. Si viene, se muestra junto con la seña (el % de
+   * depositPct) para que el cliente sepa cuánto tiene que señar (pedido de
+   * Ale, 2026-12-06). null o 0 = no se muestra.
+   */
+  total?: number | null;
 };
 
 export type QuoteDefaults = {
@@ -78,6 +86,50 @@ export function formatQuoteMoney(n: number): string {
 
 const clean = (s: string) => s.replace(/\s+/g, " ").trim();
 
+/** La seña: el % del total, redondeado a pesos enteros. */
+export function depositAmount(total: number, pct: number): number {
+  return Math.round((total * pct) / 100);
+}
+
+/** "Precio (A partir de 10 unidades)" → 10; null si no es un escalón. */
+function tierFrom(label: string): number | null {
+  const m = /a partir de\s+(\d+)/i.exec(label);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n > 0 ? n : null;
+}
+
+/**
+ * Total sugerido de una cotización: el precio que corresponde × la cantidad.
+ * - Un solo precio base: se usa ese, o el escalón "A partir de N unidades"
+ *   más alto que la cantidad alcanza.
+ * - Varios precios base (tamaños, colores) o ninguno: null. No se sabe cuál
+ *   eligió el cliente, y mostrarle un total o una seña equivocados es peor
+ *   que no mostrarlos: en ese caso el total se escribe a mano.
+ */
+export function suggestQuoteTotal(
+  prices: QuotePrice[],
+  quantity: number,
+): { amount: number; label: string } | null {
+  const qty = Math.max(1, Math.round(quantity) || 1);
+  const valid = prices.filter((p) => Number.isFinite(p.amount) && p.amount > 0);
+  const base = valid.filter((p) => tierFrom(p.label) == null);
+  if (base.length !== 1) return null;
+  let chosen = base[0]!;
+  let reached = 0;
+  for (const p of valid) {
+    const from = tierFrom(p.label);
+    if (from != null && from <= qty && from > reached) {
+      chosen = p;
+      reached = from;
+    }
+  }
+  return {
+    amount: chosen.amount * qty,
+    label: clean(chosen.label) || "Precio",
+  };
+}
+
 export function buildQuoteText(
   draft: QuoteDraft,
   defaults: QuoteDefaults,
@@ -96,15 +148,27 @@ export function buildQuoteText(
     for (const d of dims) out.push(`* ${d}`);
   }
 
-  const prices = draft.prices.filter((p) => Number.isFinite(p.amount));
-  if (prices.length > 0) {
-    out.push("");
-    out.push("💰 PRECIO");
-    for (const p of prices) {
+  const depositOn = draft.depositPct != null && draft.depositPct > 0;
+  const total =
+    draft.total != null && draft.total > 0 ? Math.round(draft.total) : null;
+  const qty = Math.max(1, Math.round(draft.quantity ?? 1));
+  const totalLabel = qty > 1 ? `Total (${qty} unidades)` : "Total";
+
+  const priceLines = draft.prices
+    .filter((p) => Number.isFinite(p.amount))
+    .map((p) => {
       const label = clean(p.label) || "Precio";
       const suffix = p.suffix ? ` ${clean(p.suffix)}` : "";
-      out.push(`* ${label}: ${formatQuoteMoney(p.amount)}${suffix}`);
-    }
+      return `* ${label}: ${formatQuoteMoney(p.amount)}${suffix}`;
+    });
+  // Sin seña, el total va en el precio (con seña va junto a la seña, abajo).
+  if (total != null && !depositOn) {
+    priceLines.push(`* ${totalLabel}: ${formatQuoteMoney(total)}`);
+  }
+  if (priceLines.length > 0) {
+    out.push("");
+    out.push("💰 PRECIO");
+    out.push(...priceLines);
   }
 
   const colors = draft.colors.map(clean).filter(Boolean);
@@ -114,9 +178,14 @@ export function buildQuoteText(
     for (const c of colors) out.push(`* ${c}`);
   }
 
-  if (draft.depositPct != null && draft.depositPct > 0) {
+  if (depositOn) {
     out.push("");
     out.push(`💸 SEÑA: ${draft.depositPct}%`);
+    if (total != null) {
+      out.push(`* ${totalLabel}: ${formatQuoteMoney(total)}`);
+      const deposit = depositAmount(total, draft.depositPct as number);
+      out.push(`* Seña a pagar: ${formatQuoteMoney(deposit)}`);
+    }
     const t = clean(draft.depositText);
     if (t) out.push(t);
   }
@@ -146,6 +215,8 @@ export function emptyDraft(defaults: QuoteDefaults): QuoteDraft {
     dimensions: [],
     prices: [],
     colors: [],
+    quantity: 1,
+    total: null,
     depositPct: defaults.depositPct,
     depositText: defaults.depositText,
     notes: [...defaults.notes],
