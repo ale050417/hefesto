@@ -8,6 +8,7 @@ import { Sidebar } from "./sidebar";
 import { BrandMark } from "./brand-mark";
 import { ThemeSwitcher } from "./theme-switcher";
 import { AdminNotificationBell } from "@/features/notifications/components/admin-notification-bell";
+import { PushInvite } from "@/features/notifications/components/push-invite";
 import { AssistantWidget } from "@/features/assistant/components/assistant-widget";
 import { CommandPalette, openPalette } from "./command-palette";
 
@@ -19,10 +20,15 @@ import { CommandPalette, openPalette } from "./command-palette";
  * drawer off-canvas con backdrop; se cierra al navegar, al tocar el backdrop
  * o con Escape.
  */
+// "v2" (2026-12-06): hasta ahora la clase salía pegada ("admin-shellnav-
+// collapsed") y plegar el menú en la compu no hacía nada visible. Con la clave
+// nueva nadie arranca con el menú escondido por un clic viejo que no se vio.
+const NAV_COLLAPSED_KEY = "admin-nav-collapsed:v2";
+
 function readNavCollapsed(): boolean {
   if (typeof window === "undefined") return false;
   try {
-    return localStorage.getItem("admin-nav-collapsed") === "1";
+    return localStorage.getItem(NAV_COLLAPSED_KEY) === "1";
   } catch {
     return false;
   }
@@ -57,7 +63,7 @@ export function AdminShell({
       setCollapsed((c) => {
         const next = !c;
         try {
-          localStorage.setItem("admin-nav-collapsed", next ? "1" : "0");
+          localStorage.setItem(NAV_COLLAPSED_KEY, next ? "1" : "0");
         } catch {}
         return next;
       });
@@ -194,6 +200,8 @@ export function AdminShell({
         ) : null}
 
         <main id="main" className="admin-content">
+          {/* "¿Querés recibir avisos en este dispositivo?" (2026-12-06). */}
+          <PushInvite />
           {children}
         </main>
       </div>

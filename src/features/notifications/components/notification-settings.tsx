@@ -55,7 +55,10 @@ export function NotificationSettings({
       else if (next === "denied")
         toast("El navegador bloqueó los avisos.", "danger");
     } catch {
-      toast("No se pudieron activar los avisos. Probá de nuevo.", "danger");
+      toast(
+        "No se pudieron activar los avisos (el navegador no respondió). Probá de nuevo en un rato.",
+        "danger",
+      );
     } finally {
       setBusy(false);
     }

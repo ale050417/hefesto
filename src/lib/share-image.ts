@@ -72,23 +72,8 @@ export function prepareImage(url: string, format: Format): Promise<Blob> {
   return pending;
 }
 
-/** ¿Es un teléfono o tablet (se maneja con el dedo)? */
-export function isTouchDevice(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(pointer: coarse)").matches
-  );
-}
-
-/** iPhone / iPad (el iPad moderno se presenta como Mac con pantalla táctil). */
-export function isAppleMobile(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return (
-    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
-  );
-}
+// Qué dispositivo es: viven en device.ts (también las usan los avisos push).
+export { isAppleMobile, isTouchDevice } from "./device";
 
 /** ¿El navegador puede pasarle un archivo a otra app (hoja de compartir)? */
 export function canShareFiles(): boolean {

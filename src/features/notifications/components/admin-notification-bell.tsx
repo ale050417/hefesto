@@ -9,7 +9,7 @@ import {
   markAdminNotificationsReadAction,
 } from "../actions";
 import type { KindPref } from "../kinds";
-import { getPushState } from "../push-client";
+import { getPushState, onPushChange } from "../push-client";
 import type { AdminNotificationView } from "../service";
 import { NotificationSettings } from "./notification-settings";
 
@@ -85,8 +85,11 @@ export function AdminNotificationBell() {
     void getPushState().then((s) => {
       if (active) setOfferPush(s === "off");
     });
+    // Activados o desactivados desde el cartel del panel o la configuración.
+    const stop = onPushChange((s) => setOfferPush(s === "off"));
     return () => {
       active = false;
+      stop();
     };
   }, [apply]);
 
