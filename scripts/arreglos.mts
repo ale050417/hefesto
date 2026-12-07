@@ -104,6 +104,24 @@ try {
       }
     }
 
+    // Borrados en la última semana (2026-12-06): si alguien carga un arreglo y
+    // lo borra, el aviso queda en la campana y el arreglo no aparece más acá.
+    // La auditoría guarda qué decía (desde 2026-12-06; antes solo el título).
+    const deleted = await sql<
+      {
+        created_at: Date;
+        actor: string | null;
+        name: string | null;
+        description: string | null;
+      }[]
+    >`
+      select a.created_at, p.full_name as actor,
+             coalesce(a.metadata->>'name', a.metadata->>'title') as name,
+             a.metadata->>'description' as description
+      from audit_log a left join profiles p on p.id = a.actor_id
+      where a.action = 'fix.deleted' and a.created_at > now() - interval '7 days'
+      order by a.created_at desc`;
+
     if (flag("--json")) {
       console.log(
         JSON.stringify(
@@ -131,6 +149,18 @@ try {
           console.log(`- foto: ${local.get(u) ?? u}`);
         }
         console.log("");
+      }
+    }
+    if (!flag("--json") && deleted.length > 0) {
+      console.log(`\n# Borrados en los últimos 7 días (${deleted.length})\n`);
+      for (const d of deleted) {
+        const when = d.created_at.toISOString().slice(0, 16).replace("T", " ");
+        console.log(
+          `- ${when} UTC · borró ${d.actor ?? "?"}: ${d.name ?? "(sin título)"}` +
+            (d.description
+              ? `\n  ${d.description.replace(/\s+/g, " ")}`
+              : "\n  (no quedó el texto: antes de este cambio solo se guardaba el título)"),
+        );
       }
     }
   }

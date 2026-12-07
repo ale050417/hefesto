@@ -193,6 +193,10 @@ const Map<String, String> _keyLabels = {
   'note': 'Nota',
   // Baja de cuenta: si tenía compras, se conservan sin sus datos personales.
   'ordersKept': 'Se conservaron sus pedidos',
+  // Arreglo borrado: queda lo que decía (2026-12-06).
+  'description': 'Descripción',
+  'urgent': 'Urgente',
+  'photos': 'Fotos',
 };
 
 /// "camelCase" / "snake_case" → "Camel case" para claves que no conocemos.

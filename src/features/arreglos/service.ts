@@ -198,7 +198,16 @@ export async function deleteFix(
     action: "fix.deleted",
     entityType: "fix_request",
     entityId: id,
-    metadata: { title: fix.title },
+    // El texto queda en la auditoría: el 2026-12-06 Agustín cargó un arreglo
+    // y lo borró a los 37 s, y no hubo forma de saber qué decía. Lo muestra
+    // `pnpm arreglos` (sección de borrados). `name` hace que la lista de
+    // Auditoría muestre solo el título; el texto se ve en el detalle.
+    metadata: {
+      name: fix.title,
+      description: fix.description.slice(0, 2000),
+      urgent: fix.urgent,
+      photos: fix.images.length,
+    },
   });
   revalidatePath(PAGE);
 }
