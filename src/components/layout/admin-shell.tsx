@@ -16,6 +16,7 @@ import { AdminNotificationBell } from "@/features/notifications/components/admin
 import { PushInvite } from "@/features/notifications/components/push-invite";
 import { AssistantWidget } from "@/features/assistant/components/assistant-widget";
 import { CommandPalette, openPalette } from "./command-palette";
+import { cn } from "@/lib/utils";
 
 /**
  * Estructura del panel: topbar SIEMPRE visible (2026-07-11) con las acciones
@@ -115,7 +116,9 @@ export function AdminShell({
   return (
     <div
       suppressHydrationWarning
-      className={`admin-shell${collapsed ? "nav-collapsed" : ""}`}
+      // cn() y no un template: el formateador (prettier-plugin-tailwindcss) le
+      // borraba el espacio a " nav-collapsed" y la clase quedaba pegada.
+      className={cn("admin-shell", collapsed && "nav-collapsed")}
     >
       <header className="admin-topbar">
         <button

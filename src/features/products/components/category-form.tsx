@@ -13,6 +13,7 @@ import { CAT_COLORS, CAT_ICONS, catIconPath } from "../category-icons";
 import { flattenTree, subtreeIds } from "../category-tree";
 import { runAction } from "@/lib/run-action";
 import { compressImageToWebp } from "@/lib/image-compress";
+import { cn } from "@/lib/utils";
 import { useFormErrors } from "@/hooks/use-form-errors";
 
 export type CategoryFormData = {
@@ -258,7 +259,7 @@ export function CategoryForm({
             <button
               key={ic}
               type="button"
-              className={`icon-pick${icon === ic ? "on" : ""}`}
+              className={cn("icon-pick", icon === ic && "on")}
               onClick={() => setIcon(ic)}
               aria-label={ic}
             >
@@ -275,7 +276,7 @@ export function CategoryForm({
             <button
               key={col}
               type="button"
-              className={`color-pick${color === col ? "on" : ""}`}
+              className={cn("color-pick", color === col && "on")}
               style={{ background: col }}
               onClick={() => setColor(col)}
               aria-label={col}

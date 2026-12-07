@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "@/lib/utils";
 import { requirePermissionPage } from "@/core/auth/permissions";
 import { CUSTOM_ORDERS_ENABLED } from "@/features/custom/config";
 import { UnderConstruction } from "@/components/shared/under-construction";
@@ -248,7 +249,10 @@ export default async function AdminCustomPage({
                     <Link
                       key={r.id}
                       href={linkFor(r.id)}
-                      className={`acc-chat-conv${selected && r.id === selected.id ? "on" : ""}`}
+                      className={cn(
+                        "acc-chat-conv",
+                        selected?.id === r.id && "on",
+                      )}
                     >
                       <span
                         className="cavatar flex-shrink-0"
