@@ -3,7 +3,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { Sidebar } from "./sidebar";
 import { BrandMark } from "./brand-mark";
 import { ThemeSwitcher } from "./theme-switcher";
@@ -25,13 +30,36 @@ import { CommandPalette, openPalette } from "./command-palette";
 // nueva nadie arranca con el menú escondido por un clic viejo que no se vio.
 const NAV_COLLAPSED_KEY = "admin-nav-collapsed:v2";
 
+// Preferencia "menú plegado" como sistema externo (useSyncExternalStore): el
+// servidor dibuja siempre el menú abierto y, ya en el navegador, React pasa a
+// lo guardado sin desajuste de hidratación. Leerla en el useState hacía que,
+// al recargar con el menú plegado, se viera abierto y el primer clic no hiciera
+// nada (la clase del servidor quedaba puesta).
+let navCollapsedMemory: boolean | null = null; // si no hay localStorage
+const navListeners = new Set<() => void>();
+
 function readNavCollapsed(): boolean {
-  if (typeof window === "undefined") return false;
+  if (navCollapsedMemory !== null) return navCollapsedMemory;
   try {
     return localStorage.getItem(NAV_COLLAPSED_KEY) === "1";
   } catch {
     return false;
   }
+}
+
+function writeNavCollapsed(next: boolean) {
+  navCollapsedMemory = next;
+  try {
+    localStorage.setItem(NAV_COLLAPSED_KEY, next ? "1" : "0");
+  } catch {}
+  for (const listener of navListeners) listener();
+}
+
+function subscribeNavCollapsed(listener: () => void) {
+  navListeners.add(listener);
+  return () => {
+    navListeners.delete(listener);
+  };
 }
 
 export function AdminShell({
@@ -50,9 +78,11 @@ export function AdminShell({
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   // Colapsar el sidebar en desktop: el burger lo oculta/muestra para "ver mejor".
-  // La preferencia se lee de localStorage en el INICIALIZADOR del useState (un
-  // sistema externo), no en un effect: evita el setState-en-effect y renders de más.
-  const [collapsed, setCollapsed] = useState(readNavCollapsed);
+  const collapsed = useSyncExternalStore(
+    subscribeNavCollapsed,
+    readNavCollapsed,
+    () => false,
+  );
   // Un solo botón para ambos casos: en desktop (sidebar fijo) alterna colapsado;
   // en móvil abre/cierra el drawer off-canvas.
   const toggleNav = () => {
@@ -60,13 +90,7 @@ export function AdminShell({
       typeof window !== "undefined" &&
       window.matchMedia("(min-width: 768px)").matches
     ) {
-      setCollapsed((c) => {
-        const next = !c;
-        try {
-          localStorage.setItem(NAV_COLLAPSED_KEY, next ? "1" : "0");
-        } catch {}
-        return next;
-      });
+      writeNavCollapsed(!collapsed);
     } else {
       setMenuOpen((o) => !o);
     }
