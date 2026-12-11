@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/audio/voice.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
@@ -34,7 +37,7 @@ String chatDayLabel(DateTime day, {DateTime? now}) {
 }
 
 /// Chat en vivo de una consulta (pedido de Ale, 2026-11-25): la vendedora y el
-/// operador se escriben acá, con texto y fotos, hasta dejar definido lo que
+/// operador se escriben acá, con texto, fotos y audios, hasta dejar definido lo que
 /// quiere el cliente. Después el operador toca "Crear cotización" y el pedido
 /// queda en pendiente de pago.
 class ConsultaChatScreen extends ConsumerStatefulWidget {
@@ -52,6 +55,18 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
 
   /// Foto elegida para el próximo mensaje (va con o sin texto).
   PickedPhoto? _photo;
+
+  /// Audio grabado para el próximo mensaje (sugerencia de Agustín, 2026-12-10).
+  RecordedAudio? _audio;
+
+  /// Grabando desde cuándo (null = no se está grabando).
+  DateTime? _recordingSince;
+  Duration _recorded = Duration.zero;
+  Timer? _recordTimer;
+
+  /// Se piden una sola vez: al cerrar la pantalla ya no se puede usar `ref`.
+  late final VoiceRecorder _recorder = ref.read(voiceRecorderProvider);
+  late final VoicePlayback _playback = ref.read(voicePlaybackProvider.notifier);
 
   /// Llegó algo nuevo mientras se leían mensajes viejos: se ofrece bajar.
   bool _newBelow = false;
@@ -77,11 +92,19 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
     );
     _text.addListener(_onTyped);
     _scroll.addListener(_onScrolled);
+    // Quedan tomados desde el arranque (ver arriba).
+    _recorder;
+    _playback;
   }
 
   @override
   void dispose() {
     _lifecycle.dispose();
+    _recordTimer?.cancel();
+    if (_recordingSince != null) unawaited(_recorder.cancel());
+    // Que un audio no siga sonando con el chat cerrado.
+    final playback = _playback;
+    unawaited(Future.microtask(playback.stop));
     _text.dispose();
     _scroll.dispose();
     super.dispose();
@@ -168,13 +191,78 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
     }
   }
 
+  Future<void> _startRecording() async {
+    if (_recordingSince != null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    await _playback.stop();
+    final error = await _recorder.start();
+    if (!mounted) {
+      if (error == null) unawaited(_recorder.cancel());
+      return;
+    }
+    if (error != null) {
+      showToast(context, error);
+      return;
+    }
+    setState(() {
+      _audio = null;
+      _recordingSince = DateTime.now();
+      _recorded = Duration.zero;
+    });
+    _recordTimer = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      final since = _recordingSince;
+      if (since == null || !mounted) return;
+      final elapsed = DateTime.now().difference(since);
+      setState(() => _recorded = elapsed);
+      // Al llegar al tope se corta sola y queda lista para mandar.
+      if (elapsed >= maxVoiceLength) _finishRecording();
+    });
+  }
+
+  Future<void> _finishRecording() async {
+    if (_recordingSince == null) return;
+    _recordTimer?.cancel();
+    final length = _recorded;
+    setState(() => _recordingSince = null);
+    final audio = await _recorder.stop();
+    if (!mounted) return;
+    if (audio == null) {
+      showToast(context, 'No se pudo guardar el audio. Probá de nuevo.');
+      return;
+    }
+    setState(() => _audio = audio.length > Duration.zero ? audio : audio.withLength(length));
+  }
+
+  Future<void> _cancelRecording() async {
+    if (_recordingSince == null) return;
+    _recordTimer?.cancel();
+    setState(() => _recordingSince = null);
+    await _recorder.cancel();
+  }
+
+  void _removeAudio() {
+    unawaited(_playback.stop());
+    setState(() => _audio = null);
+  }
+
   void _send() {
     final text = _text.text.trim();
     final photo = _photo;
-    if (text.isEmpty && photo == null) return;
-    _chat.send(text, photo: photo);
+    final audio = _audio;
+    if (text.isEmpty && photo == null && audio == null) return;
+    if (audio != null) unawaited(_playback.stop());
+    // Un mensaje lleva una foto o un audio: con las dos cosas salen dos.
+    if (audio != null && photo != null) {
+      _chat.send(text, photo: photo);
+      _chat.send('', audio: audio);
+    } else {
+      _chat.send(text, photo: photo, audio: audio);
+    }
     _text.clear();
-    setState(() => _photo = null);
+    setState(() {
+      _photo = null;
+      _audio = null;
+    });
   }
 
   /// La consulta al día: si el listado ya se volvió a pedir (p. ej. después de
@@ -218,7 +306,10 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
     final canEdit = me?.can('consultas', 'editar') ?? false;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final customer = q.customerName.isEmpty ? 'Sin nombre' : q.customerName;
-    final canSend = chat.loadError == null && (_text.text.trim().isNotEmpty || _photo != null);
+    final recording = _recordingSince != null;
+    final canSend = chat.loadError == null &&
+        !recording &&
+        (_text.text.trim().isNotEmpty || _photo != null || _audio != null);
 
     return Scaffold(
       appBar: AppBar(
@@ -289,6 +380,12 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
               photo: _photo,
               onPickPhoto: _pickPhoto,
               onRemovePhoto: () => setState(() => _photo = null),
+              audio: _audio,
+              onRemoveAudio: _removeAudio,
+              recording: recording ? _recorded : null,
+              onRecord: chat.loadError == null ? _startRecording : null,
+              onFinishRecording: _finishRecording,
+              onCancelRecording: _cancelRecording,
               onSend: canSend ? _send : null,
             ),
           ],
@@ -339,6 +436,7 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
                   child: SizedBox.square(dimension: _photoSize, child: NetImage(m.image!, radius: 10)),
                 ),
               ),
+        audio: m.audio == null ? null : VoiceClip(key: ValueKey('voice-${m.id}'), source: m.audio!),
         footer: Text(
           at == null ? '' : chatTime(at),
           style: TextStyle(fontSize: 10.5, color: context.hc.textFaint),
@@ -470,6 +568,7 @@ class _MessageBubble extends StatelessWidget {
     required this.footer,
     this.author,
     this.photo,
+    this.audio,
     this.below,
   });
 
@@ -477,6 +576,9 @@ class _MessageBubble extends StatelessWidget {
   final String? author;
   final String body;
   final Widget? photo;
+
+  /// El audio del mensaje (para escuchar) o el aviso de que se está mandando.
+  final Widget? audio;
 
   /// Renglón chico de abajo: la hora, "enviando…" o por qué no salió.
   final Widget footer;
@@ -524,13 +626,17 @@ class _MessageBubble extends StatelessWidget {
                   if (author != null) ...[
                     Text(
                       author!,
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.gold),
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.gold),
                     ),
                     const SizedBox(height: 3),
                   ],
                   if (photo != null) ...[
                     photo!,
                     SizedBox(height: body.isEmpty ? 4 : 6),
+                  ],
+                  if (audio != null) ...[
+                    audio!,
+                    SizedBox(height: body.isEmpty ? 2 : 6),
                   ],
                   if (body.isNotEmpty)
                     Text(body, style: TextStyle(fontSize: 14, color: c.text, height: 1.35)),
@@ -579,6 +685,19 @@ class _OutgoingBubble extends StatelessWidget {
                 ),
               ),
             ),
+      audio: o.audio == null
+          ? null
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.mic_rounded, size: 18, color: c.textDim),
+                const SizedBox(width: 6),
+                Text(
+                  'Audio · ${voiceClock(o.audio!.length)}',
+                  style: TextStyle(fontSize: 13.5, color: c.text),
+                ),
+              ],
+            ),
       footer: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -609,7 +728,7 @@ class _OutgoingBubble extends StatelessWidget {
   }
 }
 
-/// Barra de escribir, pegada arriba del teclado: foto, texto y enviar.
+/// Barra de escribir, pegada arriba del teclado: foto, audio, texto y enviar.
 class _InputBar extends StatelessWidget {
   const _InputBar({
     required this.controller,
@@ -617,6 +736,12 @@ class _InputBar extends StatelessWidget {
     required this.photo,
     required this.onPickPhoto,
     required this.onRemovePhoto,
+    required this.audio,
+    required this.onRemoveAudio,
+    required this.recording,
+    required this.onRecord,
+    required this.onFinishRecording,
+    required this.onCancelRecording,
     required this.onSend,
   });
 
@@ -625,6 +750,16 @@ class _InputBar extends StatelessWidget {
   final PickedPhoto? photo;
   final VoidCallback onPickPhoto;
   final VoidCallback onRemovePhoto;
+
+  /// Audio grabado, listo para mandar.
+  final RecordedAudio? audio;
+  final VoidCallback onRemoveAudio;
+
+  /// Cuánto va grabado (null = no se está grabando).
+  final Duration? recording;
+  final VoidCallback? onRecord;
+  final VoidCallback onFinishRecording;
+  final VoidCallback onCancelRecording;
   final VoidCallback? onSend;
 
   @override
@@ -663,13 +798,63 @@ class _InputBar extends StatelessWidget {
                 ],
               ),
             ),
-          Row(
+          if (audio != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 0, 0, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: audio!.path == null
+                          ? Text(
+                              'Audio listo para mandar · ${voiceClock(audio!.length)}',
+                              style: TextStyle(fontSize: 12.5, color: c.textDim),
+                            )
+                          : VoiceClip(source: audio!.path!, isFile: true, length: audio!.length, width: 240),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Quitar el audio',
+                    icon: const Icon(Icons.close_rounded),
+                    onPressed: onRemoveAudio,
+                  ),
+                ],
+              ),
+            ),
+          if (recording != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 4, 0, 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.fiber_manual_record_rounded, size: 14, color: Brand.danger),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Grabando ${voiceClock(recording!)}',
+                      key: const Key('chat-recording'),
+                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: c.text),
+                    ),
+                  ),
+                  TextButton(onPressed: onCancelRecording, child: const Text('Cancelar')),
+                  const SizedBox(width: 4),
+                  FilledButton(onPressed: onFinishRecording, child: const Text('Listo')),
+                ],
+              ),
+            )
+          else
+            Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               IconButton(
                 tooltip: 'Mandar una foto',
                 icon: const Icon(Icons.photo_camera_outlined),
                 onPressed: onPickPhoto,
+              ),
+              IconButton(
+                tooltip: 'Grabar un audio',
+                icon: const Icon(Icons.mic_none_rounded),
+                onPressed: onRecord,
               ),
               Expanded(
                 child: TextField(

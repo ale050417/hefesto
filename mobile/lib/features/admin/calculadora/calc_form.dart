@@ -666,7 +666,7 @@ class _FilamentPickerSheetState extends State<FilamentPickerSheet> {
                                 style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                             subtitle: Text(typeChoiceSubtitle(row)),
                             trailing:
-                                row.value == selected ? const Icon(Icons.check_circle_rounded, color: Brand.gold) : null,
+                                row.value == selected ? Icon(Icons.check_circle_rounded, color: Brand.gold) : null,
                             onTap: () => Navigator.of(context).pop(row.value),
                           );
                         }
@@ -680,7 +680,7 @@ class _FilamentPickerSheetState extends State<FilamentPickerSheet> {
                           title: Text(f.label, maxLines: 2, overflow: TextOverflow.ellipsis,
                               style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
                           subtitle: Text(f.costPerKg > 0 ? '${formatArMoney(f.costPerKg, decimals: 0)} por kg' : 'Sin costo por kg'),
-                          trailing: sel ? const Icon(Icons.check_circle_rounded, color: Brand.gold) : null,
+                          trailing: sel ? Icon(Icons.check_circle_rounded, color: Brand.gold) : null,
                           onTap: () => Navigator.of(context).pop(f.id),
                         );
                       },

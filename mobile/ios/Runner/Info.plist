@@ -47,6 +47,8 @@
 		<false/>
 		<key>NSCameraUsageDescription</key>
 		<string>Para sacar fotos de los productos, los banners de la tienda y los arreglos y consultas del taller.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Para grabar un audio y mandarlo en el chat de una consulta del taller.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Para elegir fotos de los productos, el logo y los banners de la tienda, y de los arreglos y consultas del taller.</string>
 		<key>NSPhotoLibraryAddUsageDescription</key>

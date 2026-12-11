@@ -94,7 +94,7 @@ class RewardCard extends StatelessWidget {
                       children: [
                         TextSpan(
                           text: '${r.costPoints}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Orbitron',
                             fontWeight: FontWeight.w800,
                             fontSize: 17,

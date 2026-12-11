@@ -155,7 +155,7 @@ class _TopBar extends ConsumerWidget {
                       color: c.text,
                       letterSpacing: 1,
                     ),
-                    children: const [
+                    children: [
                       TextSpan(text: 'HEFESTO '),
                       TextSpan(text: '3D', style: TextStyle(color: Brand.gold)),
                     ],
@@ -335,7 +335,7 @@ class _Stats extends StatelessWidget {
             children: [
               Text(
                 value,
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Orbitron',
                   fontWeight: FontWeight.w800,
                   fontSize: 21,
@@ -403,7 +403,7 @@ class _CategoryRow extends StatelessWidget {
                     clipBehavior: Clip.antiAlias,
                     child: cat.imageUrl != null
                         ? NetImage(cat.imageUrl)
-                        : const Icon(Icons.category_rounded, color: Brand.gold, size: 28),
+                        : Icon(Icons.category_rounded, color: Brand.gold, size: 28),
                   ),
                   const SizedBox(height: 7),
                   Text(

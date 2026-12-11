@@ -268,7 +268,7 @@ class _ProductGalleryState extends ConsumerState<ProductGallery> {
               child: NetImage(sel.url, position: sel.position, radius: 20),
             ),
             if (sel.isPrimary)
-              const Positioned(
+              Positioned(
                 left: 10,
                 top: 10,
                 child: InfoPill(label: 'Portada', icon: Icons.star_rounded, color: Brand.gold),
@@ -332,7 +332,7 @@ class _ProductGalleryState extends ConsumerState<ProductGallery> {
                         children: [
                           NetImage(img.url, position: img.position, radius: 12),
                           if (img.isPrimary)
-                            const Positioned(
+                            Positioned(
                               right: 3,
                               top: 3,
                               child: Icon(Icons.star_rounded, size: 16, color: Brand.gold),

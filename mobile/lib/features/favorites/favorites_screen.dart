@@ -41,4 +41,4 @@ class FavoritesScreen extends ConsumerWidget {
 
 // Mantiene el import de Brand usado si se agregan acentos.
 // ignore: unused_element
-const _brand = Brand.gold;
+final _brand = Brand.gold;

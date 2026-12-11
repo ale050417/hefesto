@@ -304,7 +304,7 @@ class _BoardTile extends StatelessWidget {
               const SizedBox(width: 10),
               Text(
                 formatPrice(card.total),
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Orbitron',
                   fontWeight: FontWeight.w700,
                   fontSize: 13,

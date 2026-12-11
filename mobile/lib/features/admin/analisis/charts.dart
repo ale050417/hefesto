@@ -89,7 +89,7 @@ class _MonthlyChartState extends State<MonthlyChart> {
                       TextSpan(children: [
                         TextSpan(
                           text: formatPrice(_at(widget.current, sel)),
-                          style: const TextStyle(color: Brand.gold, fontWeight: FontWeight.w800),
+                          style: TextStyle(color: Brand.gold, fontWeight: FontWeight.w800),
                         ),
                         TextSpan(
                           text: '   ${widget.prevYear}: ${formatPrice(_at(widget.previous, sel))}',

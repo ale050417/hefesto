@@ -132,9 +132,18 @@ Map<String, dynamic> chatMessageJson(
   bool mine = false,
   String body = '¿De qué tamaño lo quiere?',
   String? image,
+  String? audio,
   String createdAt = '2026-11-25T14:03:11.000Z',
 }) =>
-    {'id': id, 'author': author, 'mine': mine, 'body': body, 'image': image, 'createdAt': createdAt};
+    {
+      'id': id,
+      'author': author,
+      'mine': mine,
+      'body': body,
+      'image': image,
+      'audio': audio,
+      'createdAt': createdAt,
+    };
 
 /// JSON con la forma real de `GET /api/v1/admin/consultas`.
 Map<String, dynamic> consultasJson() => {

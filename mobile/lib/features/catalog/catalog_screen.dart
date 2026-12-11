@@ -430,7 +430,7 @@ class _FilterSheetState extends State<_FilterSheet> {
           children: [
             Text(formatPrice(_price.start), style: TextStyle(color: c.textDim)),
             Text(formatPrice(_price.end),
-                style: const TextStyle(color: Brand.gold, fontWeight: FontWeight.w700)),
+                style: TextStyle(color: Brand.gold, fontWeight: FontWeight.w700)),
           ],
         ),
         if (widget.materials.isNotEmpty) ...[

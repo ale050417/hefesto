@@ -84,7 +84,7 @@ class AccountScreen extends ConsumerWidget {
                     title: Text(m.label, style: const TextStyle(fontWeight: FontWeight.w600)),
                     subtitle: Text(m.hint, style: TextStyle(color: c.textDim, fontSize: 12)),
                     trailing: mode == m
-                        ? const Icon(Icons.check_circle_rounded, color: Brand.gold)
+                        ? Icon(Icons.check_circle_rounded, color: Brand.gold)
                         : null,
                     onTap: () => ref.read(themeModeProvider.notifier).set(m),
                   ),
@@ -328,7 +328,7 @@ class _GuestCard extends StatelessWidget {
           Center(
             child: TextButton(
               onPressed: () => context.push('/registro'),
-              child: const Text('Crear una cuenta', style: TextStyle(color: Brand.gold)),
+              child: Text('Crear una cuenta', style: TextStyle(color: Brand.gold)),
             ),
           ),
         ],
@@ -360,9 +360,9 @@ class _ProfileCard extends StatelessWidget {
             width: 56,
             height: 56,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(gradient: Brand.goldGradient, shape: BoxShape.circle),
+            decoration: BoxDecoration(gradient: Brand.goldGradient, shape: BoxShape.circle),
             child: Text(initial,
-                style: const TextStyle(
+                style: TextStyle(
                     fontFamily: 'Orbitron',
                     fontWeight: FontWeight.w800,
                     fontSize: 22,
@@ -391,7 +391,7 @@ class _ProfileCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(badge!,
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 11, fontWeight: FontWeight.w700, color: Brand.gold)),
                   ),
                 ],

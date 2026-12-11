@@ -311,7 +311,7 @@ class _OrdersList extends StatelessWidget {
                   children: [
                     Text(
                       formatPrice(o.total),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Orbitron',
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
@@ -352,14 +352,14 @@ class _PointsCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.auto_awesome_rounded, size: 20, color: Brand.gold),
+              Icon(Icons.auto_awesome_rounded, size: 20, color: Brand.gold),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text('Saldo', style: TextStyle(fontWeight: FontWeight.w700, color: Brand.gold)),
               ),
               Text(
                 '${points.balance}',
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: 'Orbitron',
                   fontWeight: FontWeight.w800,
                   fontSize: 22,
@@ -388,7 +388,7 @@ class _PointsCard extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(top: 1),
                       child: Icon(Icons.card_giftcard_rounded, size: 16, color: Brand.gold),
                     ),
@@ -405,7 +405,7 @@ class _PointsCard extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       '−${r.points} pts',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Orbitron',
                         fontWeight: FontWeight.w700,
                         fontSize: 12.5,

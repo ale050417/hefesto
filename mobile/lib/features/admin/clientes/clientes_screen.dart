@@ -347,7 +347,7 @@ class CustomerTile extends StatelessWidget {
                   alignment: Alignment.centerRight,
                   child: Text(
                     formatPrice(x.spent),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontFamily: 'Orbitron',
                       fontWeight: FontWeight.w700,
                       fontSize: 13.5,

@@ -1,14 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { NotFoundError, ValidationError } from "@/core/errors";
-import { deleteObject, storeImage } from "@/core/storage";
+import { deleteObject, storeImage, uploadObject } from "@/core/storage";
 import { notifyAdmins } from "@/features/notifications/service";
 import * as repo from "./repository";
-import { MAX_CHAT_BODY } from "./schemas";
+import {
+  CHAT_AUDIO_MIME,
+  MAX_CHAT_AUDIO_BYTES,
+  MAX_CHAT_BODY,
+  chatAudioExt,
+} from "./schemas";
 
 /**
  * Chat en vivo dentro de cada consulta (pedido de Ale, 2026-11-25): la
  * vendedora carga la consulta del cliente y ahí mismo conversa con el operador
- * (texto y fotos) hasta dejar todo definido. Después el operador modela, saca
+ * (texto, fotos y audios) hasta dejar todo definido. Después el operador modela, saca
  * el precio y crea la cotización (ver flow.ts).
  *
  * Lo comparten el panel web (actions.ts) y la API de la app. La autorización
@@ -29,8 +34,32 @@ export type ChatMessageView = {
   mine: boolean;
   body: string;
   image: string | null;
+  /** Audio grabado en el chat (sugerencia de Agustín, 2026-12-10). */
+  audio: string | null;
   createdAt: string;
 };
+
+/** Audio que llega de la web o de la app, todavía sin validar. */
+export type ChatAudioInput = { bytes: Buffer; type: string };
+
+/**
+ * Lee el audio de un formulario (campo `audio`). null = no vino ninguno;
+ * `error` = vino algo que no se puede guardar.
+ */
+export async function readChatAudio(
+  value: FormDataEntryValue | null,
+): Promise<ChatAudioInput | null | { error: string }> {
+  if (!(value instanceof File) || value.size === 0) return null;
+  if (!chatAudioExt(value.type)) {
+    return { error: "Ese archivo no es un audio que se pueda enviar." };
+  }
+  if (value.size > MAX_CHAT_AUDIO_BYTES) {
+    return {
+      error: "El audio es muy largo (más de 4 MB). Grabá uno más corto.",
+    };
+  }
+  return { bytes: Buffer.from(await value.arrayBuffer()), type: value.type };
+}
 
 export function toChatMessageView(
   row: repo.InquiryMessage,
@@ -42,6 +71,7 @@ export function toChatMessageView(
     mine: viewerId != null && row.authorId === viewerId,
     body: row.body,
     image: row.image,
+    audio: row.audio ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -63,26 +93,44 @@ export async function getChat(
   return rows.map((r) => toChatMessageView(r, viewer.id));
 }
 
-/** Texto corto del aviso: lo que se escribió, o que mandó una foto. */
-export function chatPreview(body: string, hasImage: boolean): string {
+/** Texto corto del aviso: lo que se escribió, o que mandó una foto o un audio. */
+export function chatPreview(
+  body: string,
+  hasImage: boolean,
+  hasAudio = false,
+): string {
   const text = body.replace(/\s+/g, " ").trim();
-  if (!text) return hasImage ? "📷 Foto" : "";
+  const mark = hasAudio ? "🎤" : hasImage ? "📷" : "";
+  if (!text) return hasAudio ? "🎤 Audio" : hasImage ? "📷 Foto" : "";
   const short = text.length > 90 ? `${text.slice(0, 89)}…` : text;
-  return hasImage ? `📷 ${short}` : short;
+  return mark ? `${mark} ${short}` : short;
 }
 
 /**
- * Manda un mensaje: texto, una foto o las dos cosas. Le avisa al resto del
+ * Manda un mensaje: texto, una foto, un audio o una mezcla. Le avisa al resto del
  * equipo que ve consultas (campana + push), no a quien lo mandó.
  */
 export async function postChatMessage(
   inquiryId: string,
-  input: { body: string; image?: Buffer | null },
+  input: { body: string; image?: Buffer | null; audio?: ChatAudioInput | null },
   actor: ChatActor,
 ): Promise<ChatMessageView> {
   const body = input.body.trim();
-  if (!body && !input.image) {
-    throw new ValidationError("Escribí un mensaje o adjuntá una foto.");
+  if (!body && !input.image && !input.audio) {
+    throw new ValidationError(
+      "Escribí un mensaje, adjuntá una foto o grabá un audio.",
+    );
+  }
+  const audioExt = input.audio ? chatAudioExt(input.audio.type) : null;
+  if (input.audio && !audioExt) {
+    throw new ValidationError(
+      "Ese archivo no es un audio que se pueda enviar.",
+    );
+  }
+  if (input.audio && input.audio.bytes.length > MAX_CHAT_AUDIO_BYTES) {
+    throw new ValidationError(
+      "El audio es muy largo (más de 4 MB). Grabá uno más corto.",
+    );
   }
   if (body.length > MAX_CHAT_BODY) {
     throw new ValidationError(`Máximo ${MAX_CHAT_BODY} caracteres.`);
@@ -91,7 +139,14 @@ export async function postChatMessage(
   if (!inquiry) throw new NotFoundError("La consulta ya no existe.");
 
   let image: string | null = null;
+  let audio: string | null = null;
   let storedPath: string | null = null;
+  let audioPath: string | null = null;
+  const dropStored = async () => {
+    for (const path of [storedPath, audioPath]) {
+      if (path) await deleteObject(BUCKET, path).catch(() => undefined);
+    }
+  };
   if (input.image) {
     const stored = await storeImage(
       BUCKET,
@@ -101,6 +156,21 @@ export async function postChatMessage(
     image = stored.url;
     storedPath = stored.path;
   }
+  if (input.audio && audioExt) {
+    audioPath = `consultas/${inquiryId}/chat/${randomUUID()}.${audioExt}`;
+    try {
+      audio = await uploadObject(
+        BUCKET,
+        audioPath,
+        input.audio.bytes,
+        CHAT_AUDIO_MIME[audioExt]!,
+      );
+    } catch (err) {
+      audioPath = null;
+      await dropStored();
+      throw err;
+    }
+  }
   let row: repo.InquiryMessage;
   try {
     row = await repo.insertInquiryMessage({
@@ -109,11 +179,11 @@ export async function postChatMessage(
       authorName: actor.name,
       body,
       image,
+      audio,
     });
   } catch (err) {
-    // Que la foto no quede huérfana en el bucket si el mensaje no se guardó.
-    if (storedPath)
-      await deleteObject(BUCKET, storedPath).catch(() => undefined);
+    // Que nada quede huérfano en el bucket si el mensaje no se guardó.
+    await dropStored();
     throw err;
   }
   // Quien escribe ya leyó todo lo anterior.
@@ -121,7 +191,7 @@ export async function postChatMessage(
   await notifyAdmins({
     kind: "inquiry_message",
     title: `${actor.name ?? "Mensaje"} · ${inquiry.title}`,
-    body: `${chatPreview(body, !!image)} — ${inquiry.customerName}`,
+    body: `${chatPreview(body, !!image, !!audio)} — ${inquiry.customerName}`,
     link: PAGE,
     actorId: actor.id,
   }).catch(() => undefined);

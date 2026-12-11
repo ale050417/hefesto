@@ -115,7 +115,7 @@ class _Body extends StatelessWidget {
           children: [
             InfoPill(label: p.status.label, icon: p.status.icon, color: p.status.color(context)),
             if (p.isFeatured)
-              const InfoPill(label: 'Destacado', icon: Icons.star_rounded, color: Brand.gold),
+              InfoPill(label: 'Destacado', icon: Icons.star_rounded, color: Brand.gold),
             if (p.isOnSale && p.discountPercent != null)
               InfoPill(label: '-${p.discountPercent}%', color: Brand.danger),
             if (p.isNew) const InfoPill(label: 'Nuevo', color: Brand.info),

@@ -5,6 +5,7 @@ import {
   getBrandSettings,
 } from "@/features/settings/service";
 import { getHomeStats } from "@/features/orders/services/publicStats";
+import { effectiveAccent } from "@/features/settings/seasons";
 import { safeLoad } from "@/lib/safe-load";
 
 /**
@@ -38,6 +39,11 @@ export const GET = withApi("home", async () => {
         contactEmail: brand.contactEmail,
         businessMode: brand.businessMode,
         accentColor: brand.accentColor,
+        // El color que de verdad se ve en la web (el de la temporada activa o
+        // el acento elegido; null = dorado de la marca). La app lo usa para
+        // pintarse igual (pedido de Ale, 2026-12-11).
+        accent: effectiveAccent(brand.season, brand.accentColor),
+        season: brand.season ?? "none",
         bannerIntervalSec: brand.bannerIntervalSec,
         trustBar: brand.trustBar,
       },

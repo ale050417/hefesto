@@ -237,6 +237,7 @@ export async function insertInquiryMessage(values: {
   authorName: string | null;
   body: string;
   image: string | null;
+  audio?: string | null;
 }): Promise<InquiryMessage> {
   const [row] = await db.insert(inquiryMessages).values(values).returning();
   return row!;
@@ -294,14 +295,16 @@ export async function chatSummaries(
   );
 }
 
-/** Fotos del chat de una consulta (para borrarlas del storage con ella). */
+/** Fotos y audios del chat de una consulta (para borrarlos del storage con ella). */
 export async function listInquiryChatImages(
   inquiryId: string,
 ): Promise<string[]> {
   const rows = await db
-    .select({ image: inquiryMessages.image })
+    .select({ image: inquiryMessages.image, audio: inquiryMessages.audio })
     .from(inquiryMessages)
     .where(eq(inquiryMessages.inquiryId, inquiryId))
     .orderBy(asc(inquiryMessages.createdAt));
-  return rows.map((r) => r.image).filter((u): u is string => !!u);
+  return rows
+    .flatMap((r) => [r.image, r.audio])
+    .filter((u): u is string => !!u);
 }

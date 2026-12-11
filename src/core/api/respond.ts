@@ -20,6 +20,7 @@ export type ApiErrorCode =
   | "forbidden" // sesión ok pero sin permiso
   | "not_found"
   | "invalid" // validación de entrada
+  | "rate_limited" // demasiados pedidos seguidos
   | "unavailable" // dependencia caída (DB, etc.)
   | "internal";
 
@@ -28,6 +29,7 @@ const STATUS: Record<ApiErrorCode, number> = {
   forbidden: 403,
   not_found: 404,
   invalid: 422,
+  rate_limited: 429,
   unavailable: 503,
   internal: 500,
 };

@@ -348,7 +348,7 @@ class _EditFormState extends ConsumerState<_EditForm> {
                             ),
                             Text(
                               formatPrice(profit),
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Orbitron',
                                 fontWeight: FontWeight.w800,
                                 fontSize: 16,

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/audio/voice.dart';
 import '../../../core/providers.dart';
 import '../../../core/widgets/file_attach.dart';
 import '../../../core/widgets/photo_picker.dart';
@@ -71,11 +72,27 @@ class ConsultasApi {
         query: {if (after != null) 'after': after.toUtc().toIso8601String()},
       ));
 
-  /// Manda un mensaje al chat: texto, UNA foto (JPG/PNG/WebP de hasta 4 MB) o
-  /// las dos cosas. Con foto va como `multipart` (campo `file` + `body`).
-  Future<ChatMessage> sendMessage(String id, {String body = '', PickedPhoto? photo}) async {
+  /// Manda un mensaje al chat: texto, UNA foto (JPG/PNG/WebP de hasta 4 MB),
+  /// UN audio grabado, o texto con una de las dos. Con foto o audio va como
+  /// `multipart` (campo `file` o `audio`, más `body`).
+  Future<ChatMessage> sendMessage(
+    String id, {
+    String body = '',
+    PickedPhoto? photo,
+    RecordedAudio? audio,
+  }) async {
     final path = '/admin/consultas/$id/messages';
     final text = body.trim();
+    if (audio != null) {
+      return ChatMessage.fromJson(await _api.uploadFile(
+        path,
+        bytes: audio.bytes,
+        filename: audio.filename,
+        contentType: audio.contentType,
+        field: 'audio',
+        fields: {if (text.isNotEmpty) 'body': text},
+      ));
+    }
     final json = photo == null
         ? await _api.sendJson('POST', path, body: {'body': text})
         : await _api.uploadImage(

@@ -18,6 +18,7 @@ import 'features/admin/ganancias/ganancias_screen.dart';
 import 'features/admin/calculadora/calculadora_screen.dart';
 import 'features/admin/configuracion/configuracion_screen.dart';
 import 'features/admin/auditoria/auditoria_screen.dart';
+import 'features/admin/ia/ia_screen.dart';
 import 'features/admin/notificaciones/notifications_api.dart' show notificationsRoute;
 import 'features/admin/notificaciones/notifications_screen.dart';
 import 'features/admin/admin_more_screen.dart';
@@ -158,6 +159,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/admin/m/calculadora',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const AdminCalculadoraScreen(),
+      ),
+      GoRoute(
+        path: '/admin/m/ia',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const AdminIaScreen(),
       ),
       GoRoute(
         path: '/admin/m/configuracion',

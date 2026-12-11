@@ -590,7 +590,7 @@ class _CarretePicker extends StatelessWidget {
                     ),
                   ),
                   subtitle: Text('Hay ${formatGrams(f.stockGrams)}'),
-                  trailing: isSel ? const Icon(Icons.check_rounded, color: Brand.gold) : null,
+                  trailing: isSel ? Icon(Icons.check_rounded, color: Brand.gold) : null,
                   onTap: () => Navigator.of(context).pop(f.id),
                 );
               },

@@ -187,7 +187,7 @@ class _ProductTile extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   min == max ? formatPrice(min) : 'desde ${formatPrice(min)}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Orbitron',
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
@@ -232,7 +232,7 @@ class _OptionSheet extends StatelessWidget {
                   const SizedBox(width: 10),
                   Text(
                     formatPrice(o.unitPrice),
-                    style: const TextStyle(fontWeight: FontWeight.w700, color: Brand.gold),
+                    style: TextStyle(fontWeight: FontWeight.w700, color: Brand.gold),
                   ),
                 ],
               ),

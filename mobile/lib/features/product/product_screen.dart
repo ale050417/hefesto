@@ -233,7 +233,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                     if (d.base.category != null)
                       Text(
                         d.base.category!.name.toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Orbitron',
                           fontSize: 10.5,
                           letterSpacing: 2,
@@ -249,7 +249,7 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                       children: [
                         Text(
                           formatPrice(_unitPrice),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Orbitron',
                             fontWeight: FontWeight.w800,
                             fontSize: 28,
@@ -451,7 +451,7 @@ class _Label extends StatelessWidget {
                 value!,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Brand.gold, fontWeight: FontWeight.w600),
+                style: TextStyle(color: Brand.gold, fontWeight: FontWeight.w600),
               ),
             ),
           ],

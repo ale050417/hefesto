@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hefesto/core/api/api_client.dart';
+import 'package:hefesto/core/audio/voice.dart';
 import 'package:hefesto/core/widgets/common.dart' show GoldButton, NetImage;
 import 'package:hefesto/core/widgets/photo_gallery.dart';
 import 'package:hefesto/core/widgets/photo_picker.dart';
@@ -54,6 +55,75 @@ Future<void> foreground(WidgetTester tester) async {
   }
   await tester.pump();
 }
+
+/// Micrófono de mentira: graba "al instante" lo que se le diga.
+class FakeVoiceRecorder implements VoiceRecorder {
+  FakeVoiceRecorder({this.startError, this.result});
+
+  /// Por qué no arranca (sin permiso…), o null si arranca.
+  String? startError;
+
+  /// Lo que devuelve al cortar (null = no quedó nada).
+  RecordedAudio? result;
+  int starts = 0, stops = 0, cancels = 0;
+
+  @override
+  Future<String?> start() async {
+    starts++;
+    return startError;
+  }
+
+  @override
+  Future<RecordedAudio?> stop() async {
+    stops++;
+    return result;
+  }
+
+  @override
+  Future<void> cancel() async => cancels++;
+
+  @override
+  void dispose() {}
+}
+
+/// Parlante de mentira: anota qué se le pidió.
+class FakeVoiceEngine implements VoiceEngine {
+  final positionsCtrl = StreamController<Duration>.broadcast();
+  final durationsCtrl = StreamController<Duration>.broadcast();
+  final completionsCtrl = StreamController<void>.broadcast();
+  final calls = <String>[];
+  Object? failPlay;
+
+  @override
+  Stream<Duration> get positions => positionsCtrl.stream;
+  @override
+  Stream<Duration> get durations => durationsCtrl.stream;
+  @override
+  Stream<void> get completions => completionsCtrl.stream;
+
+  @override
+  Future<void> play(String source, {required bool isFile}) async {
+    if (failPlay != null) throw failPlay!;
+    calls.add('play ${isFile ? 'file' : 'url'} $source');
+  }
+
+  @override
+  Future<void> pause() async => calls.add('pause');
+  @override
+  Future<void> resume() async => calls.add('resume');
+  @override
+  Future<void> stop() async => calls.add('stop');
+  @override
+  void dispose() {}
+}
+
+RecordedAudio fakeAudio({int seconds = 12, String? path}) => RecordedAudio(
+      bytes: Uint8List.fromList(List.filled(64, 7)),
+      filename: 'audio.m4a',
+      contentType: 'audio/mp4',
+      length: Duration(seconds: seconds),
+      path: path,
+    );
 
 /// Conversación de ejemplo: dos días, dos personas del equipo, uno propio y
 /// una foto sin texto.
@@ -109,6 +179,8 @@ void main() {
     List<Map<String, dynamic>>? chat,
     FakeConsultasApi? api,
     PhotoSource? photos,
+    VoiceRecorder? recorder,
+    VoiceEngine? engine,
     double height = 880,
   }) async {
     final fake = api ?? FakeConsultasApi();
@@ -123,6 +195,8 @@ void main() {
         consultasProvider.overrideWith((ref) async => data),
         consultasApiProvider.overrideWithValue(fake),
         if (photos != null) photoSourceProvider.overrideWithValue(photos),
+        voiceRecorderProvider.overrideWithValue(recorder ?? FakeVoiceRecorder(startError: 'sin micrófono')),
+        voiceEngineProvider.overrideWithValue(engine ?? FakeVoiceEngine()),
         ...estimatorOverrides(FakeEstimatorApi()),
       ],
     );
@@ -367,6 +441,131 @@ void main() {
       await settle(tester);
       expect(find.text('Este no va'), findsNothing);
       expect(api.sent, hasLength(1));
+    });
+  });
+
+  group('audios (sugerencia de Agustín, 2026-12-10)', () {
+    final micButton = find.byTooltip('Grabar un audio');
+
+    test('voiceClock arma minutos y segundos', () {
+      expect(voiceClock(Duration.zero), '0:00');
+      expect(voiceClock(const Duration(seconds: 65)), '1:05');
+      expect(voiceClock(const Duration(minutes: 5)), '5:00');
+      expect(voiceClock(const Duration(seconds: -3)), '0:00');
+    });
+
+    testWidgets('grabar, verlo listo y mandarlo: sale un mensaje con el audio', (tester) async {
+      final recorder = FakeVoiceRecorder(result: fakeAudio());
+      final api = await openChat(tester, 'chat_audio', recorder: recorder, chat: sampleChat());
+      await tester.tap(micButton);
+      await tester.pump();
+      expect(find.byKey(const Key('chat-recording')), findsOneWidget);
+      expect(find.text('Grabando 0:00'), findsOneWidget);
+      // Grabando no se escribe ni se manda.
+      expect(input, findsNothing);
+
+      await tester.tap(find.text('Listo'));
+      await settle(tester);
+      expect(recorder.stops, 1);
+      expect(find.text('Audio listo para mandar · 0:12'), findsOneWidget);
+      expect(tester.widget<IconButton>(sendButton).onPressed, isNotNull);
+
+      await tester.tap(sendButton);
+      await settle(tester);
+      expect(api.sent.single, (id: 'c1', body: '', photo: null));
+      expect(api.sentAudios.single.filename, 'audio.m4a');
+      expect(find.text('Audio listo para mandar · 0:12'), findsNothing);
+      // Ya guardado se puede escuchar.
+      expect(find.byKey(const ValueKey('voice-sent-1')), findsOneWidget);
+    });
+
+    testWidgets('"Cancelar" tira la grabación y "Quitar el audio" saca el ya grabado', (tester) async {
+      final recorder = FakeVoiceRecorder(result: fakeAudio());
+      final api = await openChat(tester, 'chat_audio_cancelar', recorder: recorder);
+      await tester.tap(micButton);
+      await tester.pump();
+      await tester.tap(find.text('Cancelar'));
+      await settle(tester);
+      expect(recorder.cancels, 1);
+      expect(find.byKey(const Key('chat-recording')), findsNothing);
+      expect(tester.widget<IconButton>(sendButton).onPressed, isNull);
+
+      await tester.tap(micButton);
+      await tester.pump();
+      await tester.tap(find.text('Listo'));
+      await settle(tester);
+      await tester.tap(find.byTooltip('Quitar el audio'));
+      await tester.pump();
+      expect(find.textContaining('Audio listo para mandar'), findsNothing);
+      expect(tester.widget<IconButton>(sendButton).onPressed, isNull);
+      expect(api.sent, isEmpty);
+    });
+
+    testWidgets('sin permiso de micrófono avisa y no queda grabando', (tester) async {
+      final recorder = FakeVoiceRecorder(startError: 'La app no tiene permiso para usar el micrófono.');
+      await openChat(tester, 'chat_audio_permiso', recorder: recorder);
+      await tester.tap(micButton);
+      await settle(tester);
+      expect(find.text('La app no tiene permiso para usar el micrófono.'), findsOneWidget);
+      expect(find.byKey(const Key('chat-recording')), findsNothing);
+    });
+
+    testWidgets('si no quedó nada grabado, avisa', (tester) async {
+      final recorder = FakeVoiceRecorder();
+      await openChat(tester, 'chat_audio_vacio', recorder: recorder);
+      await tester.tap(micButton);
+      await tester.pump();
+      await tester.tap(find.text('Listo'));
+      await settle(tester);
+      expect(find.text('No se pudo guardar el audio. Probá de nuevo.'), findsOneWidget);
+      expect(tester.widget<IconButton>(sendButton).onPressed, isNull);
+    });
+
+    testWidgets('un audio recibido se escucha, se pausa y avanza la barra', (tester) async {
+      final engine = FakeVoiceEngine();
+      const url = 'https://cdn.test/consultas/c1/chat/nota.m4a';
+      await openChat(tester, 'chat_audio_escuchar', engine: engine, chat: [
+        chatMessageJson('a1', author: 'Agustín', body: '', audio: url),
+      ]);
+      expect(find.text('Audio'), findsOneWidget);
+      await tester.tap(find.byTooltip('Escuchar el audio'));
+      await tester.pump();
+      expect(engine.calls, ['play url $url']);
+      engine.durationsCtrl.add(const Duration(seconds: 20));
+      engine.positionsCtrl.add(const Duration(seconds: 5));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('0:05 / 0:20'), findsOneWidget);
+      expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, 0.25);
+
+      await tester.tap(find.byTooltip('Pausar el audio'));
+      await tester.pump();
+      expect(engine.calls.last, 'pause');
+      await tester.tap(find.byTooltip('Escuchar el audio'));
+      await tester.pump();
+      expect(engine.calls.last, 'resume');
+
+      engine.completionsCtrl.add(null);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byTooltip('Escuchar el audio'), findsOneWidget);
+    });
+
+    testWidgets('si el audio no se puede reproducir, lo dice en el globo', (tester) async {
+      final engine = FakeVoiceEngine()..failPlay = StateError('sin red');
+      await openChat(tester, 'chat_audio_falla', engine: engine, chat: [
+        chatMessageJson('a1', author: 'Agustín', body: 'Escuchá esto', audio: 'https://cdn.test/a.m4a'),
+      ]);
+      await tester.tap(find.byTooltip('Escuchar el audio'));
+      await settle(tester, 2);
+      expect(find.text('No se pudo reproducir'), findsOneWidget);
+      expect(find.text('Escuchá esto'), findsOneWidget);
+    });
+
+    test('el modelo lee el audio del mensaje', () {
+      final m = ChatMessage.fromJson(chatMessageJson('m9', body: '', audio: 'https://cdn.test/a.m4a'));
+      expect(m.audio, 'https://cdn.test/a.m4a');
+      expect(ChatMessage.fromJson(chatMessageJson('m1')).audio, isNull);
     });
   });
 

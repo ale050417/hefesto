@@ -71,12 +71,15 @@ class StatBox extends StatelessWidget {
     super.key,
     required this.label,
     required this.value,
-    this.color = Brand.gold,
+    this._color,
     this.icon,
   });
   final String label;
   final String value;
-  final Color color;
+  final Color? _color;
+
+  /// Sin indicar, el color de acento de la tienda.
+  Color get color => _color ?? Brand.gold;
   final IconData? icon;
 
   @override
@@ -523,7 +526,7 @@ class _OptionSheetState extends State<_OptionSheet> {
                         return ListTile(
                           title: Text(o.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                           trailing: selected
-                              ? const Icon(Icons.check_rounded, color: Brand.gold)
+                              ? Icon(Icons.check_rounded, color: Brand.gold)
                               : null,
                           onTap: () => Navigator.of(context).pop(o),
                         );
@@ -550,7 +553,7 @@ class InitialAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(gradient: Brand.goldGradient, shape: BoxShape.circle),
+      decoration: BoxDecoration(gradient: Brand.goldGradient, shape: BoxShape.circle),
       child: Text(
         t.isEmpty ? '?' : t.characters.first.toUpperCase(),
         style: TextStyle(

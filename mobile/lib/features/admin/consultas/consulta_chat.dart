@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/audio/voice.dart';
 import '../../../core/widgets/photo_picker.dart';
 import 'consultas_api.dart';
 import 'consultas_models.dart';
@@ -14,6 +15,7 @@ class OutgoingMessage {
     required this.localId,
     required this.body,
     this.photo,
+    this.audio,
     this.failed = false,
     this.error,
   });
@@ -22,6 +24,9 @@ class OutgoingMessage {
   final String body;
   final PickedPhoto? photo;
 
+  /// Audio grabado para este mensaje.
+  final RecordedAudio? audio;
+
   /// No salió: queda a la vista para reintentar o descartar.
   final bool failed;
 
@@ -29,7 +34,7 @@ class OutgoingMessage {
   final String? error;
 
   OutgoingMessage copyWith({required bool failed, String? error}) =>
-      OutgoingMessage(localId: localId, body: body, photo: photo, failed: failed, error: error);
+      OutgoingMessage(localId: localId, body: body, photo: photo, audio: audio, failed: failed, error: error);
 }
 
 /// Estado del chat de UNA consulta.
@@ -169,12 +174,12 @@ class ConsultaChatController extends Notifier<ConsultaChatState> {
     }
   }
 
-  /// Manda texto, una foto o las dos cosas. Aparece enseguida al final del
-  /// chat como "enviando…".
-  void send(String body, {PickedPhoto? photo}) {
+  /// Manda texto, una foto, un audio o texto con una de las dos. Aparece
+  /// enseguida al final del chat como "enviando…".
+  void send(String body, {PickedPhoto? photo, RecordedAudio? audio}) {
     final text = body.trim();
-    if (text.isEmpty && photo == null) return;
-    final out = OutgoingMessage(localId: 'local-${_nextLocalId++}', body: text, photo: photo);
+    if (text.isEmpty && photo == null && audio == null) return;
+    final out = OutgoingMessage(localId: 'local-${_nextLocalId++}', body: text, photo: photo, audio: audio);
     state = state.copyWith(outbox: [...state.outbox, out]);
     _deliver(out);
   }
@@ -204,7 +209,7 @@ class ConsultaChatController extends Notifier<ConsultaChatState> {
 
   Future<void> _deliver(OutgoingMessage out) async {
     try {
-      final sent = await _api.sendMessage(inquiryId, body: out.body, photo: out.photo);
+      final sent = await _api.sendMessage(inquiryId, body: out.body, photo: out.photo, audio: out.audio);
       if (!ref.mounted) return;
       state = state.copyWith(
         messages: mergeChatMessages(state.messages, [sent]),

@@ -444,7 +444,7 @@ class CouponPreview extends StatelessWidget {
               fit: BoxFit.scaleDown,
               child: Text(
                 big,
-                style: const TextStyle(fontFamily: 'Orbitron', fontWeight: FontWeight.w800, fontSize: 40, color: Brand.gold),
+                style: TextStyle(fontFamily: 'Orbitron', fontWeight: FontWeight.w800, fontSize: 40, color: Brand.gold),
               ),
             ),
             const SizedBox(height: 10),

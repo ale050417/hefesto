@@ -327,6 +327,10 @@ describe("chatPreview · texto del aviso de un mensaje", () => {
     expect(chatPreview("", true)).toBe("📷 Foto");
     expect(chatPreview("así", true)).toBe("📷 así");
   });
+  it("avisa que es un audio", () => {
+    expect(chatPreview("", false, true)).toBe("🎤 Audio");
+    expect(chatPreview("escuchá", false, true)).toBe("🎤 escuchá");
+  });
   it("junta los saltos de línea y corta lo largo", () => {
     expect(chatPreview("uno\n\ndos", false)).toBe("uno dos");
     const long = chatPreview("a".repeat(200), false);

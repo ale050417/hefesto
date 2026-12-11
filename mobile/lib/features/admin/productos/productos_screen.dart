@@ -568,7 +568,7 @@ class ProductTile extends ConsumerWidget {
                       color: row.status.color(context),
                     ),
                     if (row.isFeatured)
-                      const InfoPill(label: 'Destacado', icon: Icons.star_rounded, color: Brand.gold),
+                      InfoPill(label: 'Destacado', icon: Icons.star_rounded, color: Brand.gold),
                     if (row.isOnSale && row.discountPercent != null)
                       InfoPill(label: '-${row.discountPercent}%', color: Brand.danger),
                     if (row.isNew) const InfoPill(label: 'Nuevo', color: Brand.info),

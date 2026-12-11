@@ -317,7 +317,7 @@ class _RedemptionRow extends StatelessWidget {
             const SizedBox(width: 10),
             Text(
               '−${r.points} pts',
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Orbitron',
                 fontWeight: FontWeight.w700,
                 fontSize: 12.5,

@@ -152,7 +152,7 @@ class _HeaderCard extends StatelessWidget {
             child: Text(
               formatPrice(d.total),
               maxLines: 1,
-              style: const TextStyle(
+              style: TextStyle(
                 fontFamily: 'Orbitron',
                 fontWeight: FontWeight.w800,
                 fontSize: 34,
@@ -648,10 +648,10 @@ class _CustomerCard extends StatelessWidget {
                 width: 46,
                 height: 46,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(gradient: Brand.goldGradient, shape: BoxShape.circle),
+                decoration: BoxDecoration(gradient: Brand.goldGradient, shape: BoxShape.circle),
                 child: Text(
                   name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Orbitron',
                     fontWeight: FontWeight.w800,
                     fontSize: 18,

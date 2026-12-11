@@ -372,7 +372,7 @@ class _AdminProductFormScreenState extends ConsumerState<AdminProductFormScreen>
                 overflow: TextOverflow.ellipsis,
                 style: selected ? const TextStyle(fontWeight: FontWeight.w700) : null,
               ),
-              trailing: selected ? const Icon(Icons.check_rounded, color: Brand.gold) : null,
+              trailing: selected ? Icon(Icons.check_rounded, color: Brand.gold) : null,
               onTap: () => Navigator.pop(ctx, (value: value)),
             );
           }

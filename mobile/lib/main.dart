@@ -40,7 +40,16 @@ class HefestoApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
+    // El acento de la tienda: al cambiar, toda la app se vuelve a pintar.
+    final accent = ref.watch(accentProvider);
     final router = ref.watch(routerProvider);
+
+    // Cada vez que llega la vidriera se toma su color (lo cambió alguien en la
+    // web o en otro teléfono).
+    ref.listen(homeProvider, (prev, next) {
+      final brand = next.value?.brand;
+      if (brand != null) ref.read(accentProvider.notifier).set(brand.accent);
+    });
 
     // El link del correo de "recuperar contraseña" vuelve a la app con una
     // sesión abierta solo para eso: se lleva directo a elegir la contraseña
@@ -64,7 +73,12 @@ class HefestoApp extends ConsumerWidget {
       // producto) y con un modal abierto.
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppTheme.overlayOf(mode),
-        child: appFrameBuilder(context, child),
+        // La llave hace que lo que usa el acento sin pasar por el tema también
+        // se vuelva a dibujar cuando cambia.
+        child: KeyedSubtree(
+          key: ValueKey('accent-${accent?.toARGB32() ?? 0}'),
+          child: appFrameBuilder(context, child),
+        ),
       ),
     );
   }

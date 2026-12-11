@@ -40,7 +40,7 @@ class NotificationsBanner extends ConsumerWidget {
         onTap: () => context.push(notificationsRoute),
         child: Row(
           children: [
-            const Icon(Icons.notifications_active_rounded, color: Brand.gold, size: 24),
+            Icon(Icons.notifications_active_rounded, color: Brand.gold, size: 24),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -253,7 +253,7 @@ class _NotificationTile extends StatelessWidget {
                   key: ValueKey('notif-dot-${n.id}'),
                   width: 9,
                   height: 9,
-                  decoration: const BoxDecoration(color: Brand.gold, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: Brand.gold, shape: BoxShape.circle),
                 ),
               ),
             )

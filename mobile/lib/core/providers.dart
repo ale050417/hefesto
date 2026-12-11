@@ -1,3 +1,5 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -34,6 +36,36 @@ class ThemeModeController extends Notifier<HefestoThemeMode> {
 
 final themeModeProvider =
     NotifierProvider<ThemeModeController, HefestoThemeMode>(ThemeModeController.new);
+
+/// Color de acento de la tienda (el de Configuración → Tienda y apariencia o el
+/// de la temporada activa), igual que en la web. Se guarda en el teléfono para
+/// arrancar ya pintado y se actualiza cada vez que llega `/home`.
+class AccentController extends Notifier<Color?> {
+  static const _key = 'brand_accent';
+
+  @override
+  Color? build() {
+    final saved = parseHexColor(ref.read(sharedPrefsProvider).getString(_key));
+    Brand.applyAccent(saved);
+    return saved;
+  }
+
+  /// [hex] "#RRGGBB", o null / inválido = el dorado de la marca.
+  Future<void> set(String? hex) async {
+    final color = parseHexColor(hex);
+    if (color == state) return;
+    Brand.applyAccent(color);
+    state = color;
+    final prefs = ref.read(sharedPrefsProvider);
+    if (color == null) {
+      await prefs.remove(_key);
+    } else {
+      await prefs.setString(_key, hex!.trim());
+    }
+  }
+}
+
+final accentProvider = NotifierProvider<AccentController, Color?>(AccentController.new);
 
 /// Riverpod reintenta solo los proveedores que fallan (hasta 10 veces, cada vez
 /// más espaciado) y mientras tanto la pantalla queda "cargando": sin red, la

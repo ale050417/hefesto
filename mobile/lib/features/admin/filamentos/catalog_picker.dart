@@ -239,7 +239,7 @@ class _CatalogSheetState extends ConsumerState<_CatalogSheet> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (selected) const Icon(Icons.check_rounded, color: Brand.gold),
+                    if (selected) Icon(Icons.check_rounded, color: Brand.gold),
                     if (canRemove)
                       IconButton(
                         tooltip: 'Quitar del catálogo',

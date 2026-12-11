@@ -103,7 +103,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: () => _forgot(context),
-                    child: const Text('¿Olvidaste tu contraseña?',
+                    child: Text('¿Olvidaste tu contraseña?',
                         style: TextStyle(color: Brand.gold)),
                   ),
                 ),
@@ -134,7 +134,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Text('¿No tenés cuenta?', style: TextStyle(color: c.textDim)),
                     TextButton(
                       onPressed: () => context.push('/registro'),
-                      child: const Text('Registrate', style: TextStyle(color: Brand.gold)),
+                      child: Text('Registrate', style: TextStyle(color: Brand.gold)),
                     ),
                   ],
                 ),

@@ -43,7 +43,7 @@ class AdminAppBar extends ConsumerWidget implements PreferredSizeWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
+              Text(
                 'PANEL',
                 style: TextStyle(
                   fontFamily: 'Orbitron',
@@ -215,7 +215,7 @@ class AdminSectionTitle extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
                 child: Text(
                   action!,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Brand.gold,
                     fontWeight: FontWeight.w700,
                     fontSize: 12.5,
@@ -272,7 +272,7 @@ class SaleTile extends StatelessWidget {
                     const SizedBox(width: 8),
                     Text(
                       formatPrice(row.total),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontFamily: 'Orbitron',
                         fontWeight: FontWeight.w700,
                         fontSize: 13.5,
@@ -323,14 +323,17 @@ class KpiTile extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.value,
-    this.color = Brand.gold,
+    this._color,
     this.onTap,
     this.hint,
   });
   final IconData icon;
   final String label;
   final String value;
-  final Color color;
+  final Color? _color;
+
+  /// Sin indicar, el color de acento de la tienda.
+  Color get color => _color ?? Brand.gold;
   final VoidCallback? onTap;
   final String? hint;
 
@@ -432,7 +435,7 @@ class _RevenueChartState extends State<RevenueChart> {
                     ),
                     TextSpan(
                       text: formatPrice(pts[sel].total),
-                      style: const TextStyle(color: Brand.gold, fontWeight: FontWeight.w800),
+                      style: TextStyle(color: Brand.gold, fontWeight: FontWeight.w800),
                     ),
                   ]),
                   style: const TextStyle(fontSize: 12.5),
@@ -619,7 +622,7 @@ class _ExpandableTextState extends State<ExpandableText> {
                   padding: const EdgeInsets.symmetric(vertical: 6),
                   child: Text(
                     _open ? 'Ver menos' : 'Ver más',
-                    style: const TextStyle(color: Brand.gold, fontWeight: FontWeight.w700, fontSize: 12.5),
+                    style: TextStyle(color: Brand.gold, fontWeight: FontWeight.w700, fontSize: 12.5),
                   ),
                 ),
               ),

@@ -3,7 +3,12 @@ import { apiError, apiOk, requireApiPerm, withApi } from "@/core/api/respond";
 import { apiActor } from "@/core/api/upload";
 import type { ApiUser } from "@/core/auth/api-auth";
 import { canForUser } from "@/core/auth/permissions";
-import { getChat, postChatMessage } from "@/features/consultas/chat";
+import {
+  getChat,
+  postChatMessage,
+  readChatAudio,
+  type ChatAudioInput,
+} from "@/features/consultas/chat";
 import { MAX_CHAT_BODY, chatMessageSchema } from "@/features/consultas/schemas";
 import { businessError } from "@/features/inventory/api-helpers";
 
@@ -18,8 +23,9 @@ import { businessError } from "@/features/inventory/api-helpers";
  *           los nuevos: es lo que se pide cada pocos segundos con el chat
  *           abierto. Leer marca la conversación como leída por quien consulta.
  *  - POST → manda un mensaje. JSON `{ "body": "texto" }`, o multipart con
- *           `body` (opcional) y `file` (UNA foto JPG/PNG/WebP de hasta 4 MB).
- *           Hace falta texto, foto o las dos. Responde 201 con el Message y
+ *           `body` (opcional), `file` (UNA foto JPG/PNG/WebP de hasta 4 MB)
+ *           y `audio` (UN audio grabado: M4A/AAC, WebM, OGG, MP3 o WAV, de
+ *           hasta 4 MB). Hace falta al menos una de las tres cosas. Responde 201 con el Message y
  *           le avisa al resto del equipo (tipo de aviso `inquiry_message`).
  *
  * Message:
@@ -29,6 +35,7 @@ import { businessError } from "@/features/inventory/api-helpers";
  *     "mine": true,                      // lo mandó quien consulta
  *     "body": "Lo quiere de 12 cm",      // puede ser "" si es solo una foto
  *     "image": "https://…/foto.webp",    // o null
+ *     "audio": "https://…/audio.m4a",    // o null
  *     "createdAt": "2026-11-25T14:03:11.000Z"
  *   }
  */
@@ -82,6 +89,7 @@ export const POST = withApi(
 
     let rawBody: unknown = "";
     let image: Buffer | null = null;
+    let audio: ChatAudioInput | null = null;
     if ((request.headers.get("content-type") ?? "").includes("multipart/")) {
       const form = await request.formData().catch(() => null);
       if (!form) return apiError("invalid", "Mensaje inválido.");
@@ -99,6 +107,9 @@ export const POST = withApi(
         }
         image = Buffer.from(await file.arrayBuffer());
       }
+      const read = await readChatAudio(form.get("audio"));
+      if (read && "error" in read) return apiError("invalid", read.error);
+      audio = read;
     } else {
       const json = (await request.json().catch(() => null)) as {
         body?: unknown;
@@ -115,7 +126,7 @@ export const POST = withApi(
     try {
       const message = await postChatMessage(
         id.data,
-        { body: parsed.data.body, image },
+        { body: parsed.data.body, image, audio },
         apiActor(auth.user),
       );
       return apiOk(message, { status: 201 });

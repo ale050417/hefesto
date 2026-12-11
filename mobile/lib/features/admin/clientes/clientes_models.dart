@@ -18,7 +18,8 @@ String? _s(dynamic v) {
 /// Nivel del cliente (gold = VIP, silver = Frecuente, bronze = Nuevo). Lo
 /// calcula el servidor con el gasto y la cantidad de pedidos.
 enum CustomerTier {
-  gold('gold', 'VIP', Icons.workspace_premium_rounded, Brand.gold),
+  // VIP es dorado de verdad, aunque la tienda use otro color de acento.
+  gold('gold', 'VIP', Icons.workspace_premium_rounded, Brand.defaultGold),
   silver('silver', 'Frecuente', Icons.favorite_rounded, Brand.info),
   bronze('bronze', 'Nuevo', Icons.fiber_new_rounded, Brand.warning);
 

@@ -19,7 +19,7 @@ class AdminMoreScreen extends ConsumerWidget {
     final me = ref.watch(meProvider).value;
     final unread = ref.watch(notificationsProvider.select((s) => s.unread));
     final visible = adminModules
-        .where((m) => me == null || me.can(m.permission, 'ver'))
+        .where((m) => me == null || moduleVisible(m, me.can))
         .toList();
     final groups = <String>[];
     for (final m in visible) {
@@ -55,7 +55,7 @@ class AdminMoreScreen extends ConsumerWidget {
           AdminCard(
             padding: EdgeInsets.zero,
             child: ListTile(
-              leading: const Icon(Icons.notifications_rounded, color: Brand.gold),
+              leading: Icon(Icons.notifications_rounded, color: Brand.gold),
               title: const Text('Notificaciones', style: TextStyle(fontWeight: FontWeight.w600)),
               subtitle: Text(
                 unread > 0 ? '$unread sin ver' : 'Avisos del panel y qué recibir',
@@ -69,7 +69,7 @@ class AdminMoreScreen extends ConsumerWidget {
           AdminCard(
             padding: EdgeInsets.zero,
             child: ListTile(
-              leading: const Icon(Icons.storefront_rounded, color: Brand.gold),
+              leading: Icon(Icons.storefront_rounded, color: Brand.gold),
               title: const Text('Volver a la tienda', style: TextStyle(fontWeight: FontWeight.w600)),
               trailing: Icon(Icons.chevron_right_rounded, color: c.textFaint),
               onTap: () => context.go('/cuenta'),

@@ -205,7 +205,7 @@ class _PayoutTile extends StatelessWidget {
           CircleAvatar(
             radius: 18,
             backgroundColor: color,
-            child: Text(initial, style: const TextStyle(color: Brand.goldFg, fontWeight: FontWeight.w800)),
+            child: Text(initial, style: TextStyle(color: Brand.goldFg, fontWeight: FontWeight.w800)),
           ),
           const SizedBox(width: 12),
           Expanded(

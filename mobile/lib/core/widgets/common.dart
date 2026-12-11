@@ -164,7 +164,7 @@ class GoldButton extends StatelessWidget {
               width: expand ? double.infinity : null,
               alignment: Alignment.center,
               child: loading
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 22,
                       height: 22,
                       child: AppSpinner(color: Brand.goldFg),
@@ -183,7 +183,7 @@ class GoldButton extends StatelessWidget {
                             label,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontFamily: 'Sora',
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
@@ -222,7 +222,7 @@ class SectionHeader extends StatelessWidget {
               children: [
                 Text(
                   eyebrow.toUpperCase(),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Orbitron',
                     fontWeight: FontWeight.w700,
                     fontSize: 10.5,

@@ -200,7 +200,7 @@ class _ProductTile extends StatelessWidget {
                 fit: BoxFit.scaleDown,
                 child: Text(
                   price,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Orbitron',
                     fontWeight: FontWeight.w700,
                     fontSize: 13,

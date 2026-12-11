@@ -76,7 +76,7 @@ class _TypePickerSheet extends ConsumerWidget {
             style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5),
           ),
           subtitle: subtitle == null ? null : Text(subtitle),
-          trailing: id == current ? const Icon(Icons.check_circle_rounded, color: Brand.gold) : null,
+          trailing: id == current ? Icon(Icons.check_circle_rounded, color: Brand.gold) : null,
           onTap: () => Navigator.of(context).pop((typeId: id)),
         );
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hefesto/core/api/api_client.dart';
+import 'package:hefesto/core/audio/voice.dart';
 import 'package:hefesto/core/theme/app_theme.dart' show HefestoThemeMode;
 import 'package:hefesto/core/widgets/common.dart' show GoldButton, NetImage;
 import 'package:hefesto/core/widgets/file_attach.dart';
@@ -122,6 +123,9 @@ class FakeConsultasApi extends ConsultasApi {
 
   /// Cada mensaje mandado (con el nombre de la foto, si llevaba).
   final sent = <({String id, String body, String? photo})>[];
+
+  /// Los audios que se mandaron por el chat.
+  final sentAudios = <RecordedAudio>[];
   Object? failChat;
   Object? failSend;
 
@@ -142,10 +146,16 @@ class FakeConsultasApi extends ConsultasApi {
   }
 
   @override
-  Future<ChatMessage> sendMessage(String id, {String body = '', PickedPhoto? photo}) async {
+  Future<ChatMessage> sendMessage(
+    String id, {
+    String body = '',
+    PickedPhoto? photo,
+    RecordedAudio? audio,
+  }) async {
     await sendGate?.future;
     if (failSend != null) throw failSend!;
     sent.add((id: id, body: body, photo: photo?.filename));
+    if (audio != null) sentAudios.add(audio);
     final n = sent.length;
     final json = chatMessageJson(
       'sent-$n',
@@ -153,6 +163,7 @@ class FakeConsultasApi extends ConsultasApi {
       mine: true,
       body: body,
       image: photo == null ? null : 'https://cdn.test/consultas/$id/chat/${photo.filename}',
+      audio: audio == null ? null : 'https://cdn.test/consultas/$id/chat/${audio.filename}',
       createdAt: '2026-11-25T18:00:${n.toString().padLeft(2, '0')}.000Z',
     );
     chat.add(json);

@@ -176,7 +176,7 @@ class _CategorySheetState extends State<_CategorySheet> {
         overflow: TextOverflow.ellipsis,
         style: selected ? const TextStyle(fontWeight: FontWeight.w700) : null,
       ),
-      trailing: selected ? const Icon(Icons.check_rounded, color: Brand.gold) : null,
+      trailing: selected ? Icon(Icons.check_rounded, color: Brand.gold) : null,
       onTap: onTap,
     );
   }

@@ -163,7 +163,7 @@ class _HistoryTile extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Text(formatArMoney(h.precioFinal, decimals: 0),
-              style: const TextStyle(fontFamily: 'Orbitron', fontWeight: FontWeight.w800, fontSize: 14, color: Brand.gold)),
+              style: TextStyle(fontFamily: 'Orbitron', fontWeight: FontWeight.w800, fontSize: 14, color: Brand.gold)),
         ],
       ),
     );
@@ -249,7 +249,7 @@ class _HistoryDetailSheetState extends ConsumerState<_HistoryDetailSheet> {
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(formatArMoney(h.precioFinal),
-              style: const TextStyle(fontFamily: 'Orbitron', fontWeight: FontWeight.w800, fontSize: 28, color: Brand.gold)),
+              style: TextStyle(fontFamily: 'Orbitron', fontWeight: FontWeight.w800, fontSize: 28, color: Brand.gold)),
         ),
         const SizedBox(height: 10),
         if (h.customer != null) line('Cliente', h.customer!),

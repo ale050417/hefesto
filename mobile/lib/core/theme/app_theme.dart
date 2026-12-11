@@ -14,13 +14,65 @@ enum HefestoThemeMode {
   final IconData icon;
 }
 
+/// "#RRGGBB" → color; null si no tiene ese formato.
+Color? parseHexColor(String? hex) {
+  final m = RegExp(r'^#?([0-9a-fA-F]{6})$').firstMatch((hex ?? '').trim());
+  return m == null ? null : Color(0xFF000000 | int.parse(m.group(1)!, radix: 16));
+}
+
+/// Aclara (pct > 0) u oscurece (pct < 0) un color; la misma cuenta que
+/// `shade()` de la web (`features/settings/seasons.ts`).
+Color shadeColor(Color color, double pct) {
+  final f = pct / 100;
+  double adj(double c) => (f >= 0 ? c + (1 - c) * f : c * (1 + f)).clamp(0.0, 1.0);
+  return Color.from(alpha: color.a, red: adj(color.r), green: adj(color.g), blue: adj(color.b));
+}
+
 /// Paleta de la marca (globals.css de la web).
+///
+/// El "dorado" es el COLOR DE ACENTO de la tienda: el que se elige en
+/// Configuración → Tienda y apariencia (o el de la temporada activa). La web
+/// lo aplica sola; la app lo recibe en `/home` y lo pone con [applyAccent]
+/// (pedido de Ale, 2026-12-11: "si se cambia en web que impacte en móvil y
+/// viceversa"). Por eso son getters y no constantes.
 class Brand {
   Brand._();
-  static const gold = Color(0xFFC9A84C);
-  static const goldBright = Color(0xFFD4AF37);
-  static const goldDeep = Color(0xFFA8863A);
-  static const goldFg = Color(0xFF1A1505);
+
+  /// El dorado de la marca (cuando no hay acento ni temporada).
+  static const defaultGold = Color(0xFFC9A84C);
+  static const _defaultBright = Color(0xFFD4AF37);
+  static const _defaultDeep = Color(0xFFA8863A);
+  static const _darkFg = Color(0xFF1A1505);
+
+  static Color _gold = defaultGold;
+  static Color _bright = _defaultBright;
+  static Color _deep = _defaultDeep;
+  static Color _fg = _darkFg;
+
+  static Color get gold => _gold;
+  static Color get goldBright => _bright;
+  static Color get goldDeep => _deep;
+
+  /// Texto e íconos SOBRE el acento (botón principal): oscuro o blanco, el
+  /// que mejor se lea.
+  static Color get goldFg => _fg;
+
+  /// Pone el acento de la tienda (null = el dorado de la marca). Devuelve si
+  /// cambió algo.
+  static bool applyAccent(Color? accent) {
+    final next = accent ?? defaultGold;
+    if (next == _gold) return false;
+    _gold = next;
+    if (accent == null || accent == defaultGold) {
+      _bright = _defaultBright;
+      _deep = _defaultDeep;
+    } else {
+      _bright = shadeColor(next, 14);
+      _deep = shadeColor(next, -16);
+    }
+    _fg = next.computeLuminance() > 0.28 ? _darkFg : Colors.white;
+    return true;
+  }
 
   static const success = Color(0xFF4CB782);
   static const warning = Color(0xFFD9A441);
@@ -29,11 +81,11 @@ class Brand {
 
   static const whatsapp = Color(0xFF25D366);
 
-  static const goldGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [goldBright, goldDeep],
-  );
+  static LinearGradient get goldGradient => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [goldBright, goldDeep],
+      );
 }
 
 /// Tokens semánticos de superficie/texto según el modo. Se leen con
@@ -122,6 +174,15 @@ class HefestoColors extends ThemeExtension<HefestoColors> {
   }
 }
 
+/// Oscurece un color hasta que se lea como texto sobre fondo blanco.
+Color readableOnLight(Color color) {
+  var c = color;
+  for (var i = 0; i < 8 && c.computeLuminance() > 0.18; i++) {
+    c = shadeColor(c, -14);
+  }
+  return c;
+}
+
 extension HefestoContext on BuildContext {
   HefestoColors get hc => Theme.of(this).extension<HefestoColors>()!;
 }
@@ -164,7 +225,13 @@ class AppTheme {
     // elegida, acciones de diálogos). Sobre fondo blanco el dorado de la marca
     // casi no se lee (contraste 2,3:1): en el modo claro se usa uno más oscuro
     // (5:1). Los fondos dorados siguen con el color de siempre.
-    final accent = isLight ? const Color(0xFF8A6A1F) : Brand.gold;
+    // Con un acento propio de la tienda, el mismo criterio: se oscurece hasta
+    // que se lea.
+    final accent = !isLight
+        ? Brand.gold
+        : Brand.gold == Brand.defaultGold
+            ? const Color(0xFF8A6A1F)
+            : readableOnLight(Brand.gold);
 
     Color tint(Color color, double alpha, Color over) =>
         Color.alphaBlend(color.withValues(alpha: alpha), over);
@@ -436,7 +503,7 @@ class AppTheme {
         fillColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected) ? Brand.gold : Colors.transparent,
         ),
-        checkColor: const WidgetStatePropertyAll(Brand.goldFg),
+        checkColor: WidgetStatePropertyAll(Brand.goldFg),
         side: BorderSide(color: c.textFaint, width: 1.6),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
       ),
@@ -600,7 +667,7 @@ class AppTheme {
         todayBackgroundColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected) ? Brand.gold : Colors.transparent,
         ),
-        todayBorder: const BorderSide(color: Brand.gold),
+        todayBorder: BorderSide(color: Brand.gold),
         yearStyle: body(14, FontWeight.w600, c.text),
         yearForegroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) return Brand.goldFg;

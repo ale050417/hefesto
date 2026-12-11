@@ -238,6 +238,7 @@ class ChatMessage {
     required this.mine,
     required this.body,
     this.image,
+    this.audio,
     this.createdAt,
   });
 
@@ -253,6 +254,9 @@ class ChatMessage {
   /// Dirección de la foto, o null.
   final String? image;
 
+  /// Dirección del audio grabado, o null.
+  final String? audio;
+
   /// Hora local.
   final DateTime? createdAt;
 
@@ -262,6 +266,7 @@ class ChatMessage {
         mine: boolOf(j['mine']),
         body: strOf(j['body']),
         image: strOrNull(j['image']),
+        audio: strOrNull(j['audio']),
         createdAt: dateOf(j['createdAt']),
       );
 }

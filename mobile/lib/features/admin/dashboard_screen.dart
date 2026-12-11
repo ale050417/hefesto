@@ -95,7 +95,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'VENTAS DE LOS ÚLTIMOS 30 DÍAS',
                         style: TextStyle(
                           fontFamily: 'Orbitron',
@@ -132,7 +132,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                             ),
                             child: Text(
                               '7 días: ${formatPrice(d.last7)}',
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                                 color: Brand.gold,

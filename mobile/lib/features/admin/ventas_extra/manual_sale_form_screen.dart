@@ -269,7 +269,7 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
                                   ),
                                   Text(
                                     formatPrice(_draft.total),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Orbitron',
                                       fontWeight: FontWeight.w800,
                                       fontSize: 21,
@@ -720,7 +720,7 @@ class _LineCardState extends State<_LineCard> {
               const SizedBox(width: 8),
               Text(
                 formatPrice(l.lineTotal),
-                style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Brand.gold),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: Brand.gold),
               ),
             ],
           ),

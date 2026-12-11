@@ -26,6 +26,8 @@ export const inquiryMessages = pgTable(
     body: text("body").notNull().default(""),
     // Foto del mensaje (bucket de imágenes, prefijo consultas/<id>/chat/).
     image: text("image"),
+    // Audio grabado en el chat (0090), en la misma carpeta que las fotos.
+    audio: text("audio"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

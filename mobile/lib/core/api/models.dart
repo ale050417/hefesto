@@ -276,7 +276,12 @@ class BrandInfo {
     this.contactEmail,
     this.businessMode = 'checkout',
     this.bannerIntervalSec = 5,
+    this.accent,
   });
+
+  /// Color de acento que se ve en la web ("#RRGGBB": el de la temporada activa
+  /// o el elegido). null = el dorado de la marca.
+  final String? accent;
   final String? storeName;
   final String? slogan;
   final String? logoUrl;
@@ -300,6 +305,8 @@ class BrandInfo {
         contactEmail: j['contactEmail'] as String?,
         businessMode: (j['businessMode'] as String?) ?? 'checkout',
         bannerIntervalSec: (j['bannerIntervalSec'] as num?)?.toInt() ?? 5,
+        // Servidores viejos no mandan `accent`: vale el acento elegido a mano.
+        accent: (j.containsKey('accent') ? j['accent'] : j['accentColor']) as String?,
       );
 }
 

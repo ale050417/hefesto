@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' hide MultipartFile;
 
@@ -64,15 +68,34 @@ FormData fileFormData(
   String filename,
   String contentType, {
   Map<String, String> fields = const {},
+  String field = 'file',
 }) =>
     FormData.fromMap({
       ...fields,
-      'file': MultipartFile.fromBytes(
+      field: MultipartFile.fromBytes(
         bytes,
         filename: filename,
         contentType: DioMediaType.parse(contentType),
       ),
     });
+
+/// Parte un flujo de bytes NDJSON (una línea JSON por evento, como responde el
+/// Asistente IA) en sus objetos. Una línea puede llegar cortada entre dos
+/// pedazos, o un carácter con acento partido al medio: se arma antes de leer.
+/// Las líneas vacías o que no son un objeto JSON se saltean.
+Stream<Map<String, dynamic>> ndjsonObjects(Stream<List<int>> bytes) async* {
+  await for (final line in bytes.transform(utf8.decoder).transform(const LineSplitter())) {
+    final text = line.trim();
+    if (text.isEmpty) continue;
+    Object? decoded;
+    try {
+      decoded = jsonDecode(text);
+    } on FormatException {
+      continue;
+    }
+    if (decoded is Map) yield Map<String, dynamic>.from(decoded);
+  }
+}
 
 /// Cliente de `/api/v1`. Adjunta el JWT de Supabase (que supabase_flutter
 /// refresca solo) y traduce los errores al contrato estable de la API.
@@ -212,6 +235,105 @@ class ApiClient {
     }
   }
 
+  /// POST que responde en streaming NDJSON (una línea JSON por evento): el
+  /// chat del Asistente IA. El flujo da cada evento apenas llega. Si el
+  /// servidor rechaza el pedido antes de empezar, lanza [ApiException] como
+  /// cualquier otro pedido; si la conexión se corta a mitad, el flujo termina
+  /// con un [ApiException] `offline`.
+  ///
+  /// [idle] es cuánto se espera entre un pedazo y el siguiente: una respuesta
+  /// que "piensa" puede pasar minutos sin mandar nada.
+  Stream<Map<String, dynamic>> postNdjson(
+    String path, {
+    Object? body,
+    Duration idle = const Duration(minutes: 6),
+  }) async* {
+    final res = await _raw<ResponseBody>(
+      'POST',
+      path,
+      body: body,
+      options: Options(
+        responseType: ResponseType.stream,
+        receiveTimeout: idle,
+        headers: {'Accept': 'application/x-ndjson'},
+      ),
+    );
+    final stream = res.data?.stream;
+    if (stream == null) return;
+    try {
+      yield* ndjsonObjects(stream);
+    } on DioException catch (e) {
+      throw _map(e);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException('offline', 'Se cortó la conexión antes de terminar.');
+    }
+  }
+
+  /// Baja un archivo (bytes) de `/api/v1`: lo que generó el Asistente IA.
+  Future<Uint8List> getBytes(String path) async {
+    final res = await _raw<List<int>>(
+      'GET',
+      path,
+      options: Options(
+        responseType: ResponseType.bytes,
+        receiveTimeout: const Duration(seconds: 90),
+        headers: {'Accept': '*/*'},
+      ),
+    );
+    return Uint8List.fromList(res.data ?? const []);
+  }
+
+  /// Pedido cuya respuesta NO es JSON (flujo o bytes). Mismo trato que
+  /// [_send]: token, un reintento tras renovar la sesión y errores traducidos
+  /// (el cuerpo del error llega como flujo o bytes y hay que leerlo aparte).
+  Future<Response<T>> _raw<T>(
+    String method,
+    String path, {
+    Object? body,
+    required Options options,
+    bool retried = false,
+  }) async {
+    try {
+      return await _dio.request<T>(path, data: body, options: options.copyWith(method: method));
+    } on DioException catch (e) {
+      final error = await _mapRaw(e);
+      if (error.isUnauthorized && !retried && await _refreshAfterUnauthorized()) {
+        return _raw<T>(method, path, body: body, options: options, retried: true);
+      }
+      throw error;
+    }
+  }
+
+  /// Como [_map], para pedidos de flujo o bytes: ahí el error del servidor no
+  /// viene decodificado.
+  Future<ApiException> _mapRaw(DioException e) async {
+    final data = e.response?.data;
+    List<int>? bytes;
+    try {
+      if (data is ResponseBody) {
+        bytes = [for (final chunk in await data.stream.toList()) ...chunk];
+      } else if (data is List<int>) {
+        bytes = data;
+      }
+      if (bytes != null && bytes.isNotEmpty) {
+        final decoded = jsonDecode(utf8.decode(bytes, allowMalformed: true));
+        if (decoded is Map && decoded['error'] is Map) {
+          final err = decoded['error'] as Map;
+          return ApiException(
+            '${err['code'] ?? 'internal'}',
+            '${err['message'] ?? 'Ocurrió un error.'}',
+            status: e.response?.statusCode,
+          );
+        }
+      }
+    } catch (_) {
+      // Cuerpo ilegible: se trata como un error sin detalle.
+    }
+    return _map(e);
+  }
+
   ApiException _map(DioException e) {
     final data = e.response?.data;
     if (data is Map && data['error'] is Map) {
@@ -342,11 +464,13 @@ class ApiClient {
     required List<int> bytes,
     required String filename,
     required String contentType,
+    String field = 'file',
+    Map<String, String> fields = const {},
   }) =>
       _send(
         'POST',
         path,
-        makeBody: () => fileFormData(bytes, filename, contentType),
+        makeBody: () => fileFormData(bytes, filename, contentType, fields: fields, field: field),
         sendTimeout: const Duration(seconds: 90),
       );
 

@@ -19,14 +19,17 @@ String? _s(dynamic v) {
 /// Tipo de premio. Los colores salen de la paleta de marca.
 enum RewardType {
   shipping('shipping', 'Envío gratis', Icons.local_shipping_rounded, Brand.info),
-  discount('discount', 'Descuento', Icons.sell_rounded, Brand.gold),
+  discount('discount', 'Descuento', Icons.sell_rounded, null),
   product('product', 'Producto gratis', Icons.card_giftcard_rounded, Brand.success);
 
-  const RewardType(this.api, this.label, this.icon, this.color);
+  const RewardType(this.api, this.label, this.icon, this._color);
   final String api;
   final String label;
   final IconData icon;
-  final Color color;
+  final Color? _color;
+
+  /// null = el color de acento de la tienda.
+  Color get color => _color ?? Brand.gold;
 
   static RewardType fromApi(String? v) =>
       RewardType.values.firstWhere((t) => t.api == v, orElse: () => RewardType.discount);

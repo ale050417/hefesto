@@ -29,6 +29,34 @@ export const PAYMENT_METHOD_LABEL: Record<
   cash: "Efectivo",
 };
 
+/**
+ * Audio grabado en el chat de la consulta. El navegador graba en WebM/Opus
+ * (Chrome, Firefox) o MP4/AAC (Safari); la app, en M4A. Devuelve la extensión
+ * con la que se guarda, o null si el tipo no es un audio.
+ */
+export const MAX_CHAT_AUDIO_BYTES = 4 * 1024 * 1024;
+export function chatAudioExt(type: string): string | null {
+  const mime = type.split(";")[0]!.trim().toLowerCase();
+  // Chrome a veces etiqueta "video/webm" una grabación que es solo audio.
+  if (mime === "audio/webm" || mime === "video/webm") return "webm";
+  if (mime === "audio/ogg" || mime === "audio/opus") return "ogg";
+  if (mime === "audio/mp4" || mime === "audio/m4a" || mime === "audio/x-m4a")
+    return "m4a";
+  if (mime === "audio/aac") return "aac";
+  if (mime === "audio/mpeg" || mime === "audio/mp3") return "mp3";
+  if (mime === "audio/wav" || mime === "audio/x-wav") return "wav";
+  return null;
+}
+/** Tipo con el que se sirve cada extensión (sin "codecs=…"). */
+export const CHAT_AUDIO_MIME: Record<string, string> = {
+  webm: "audio/webm",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
+  mp3: "audio/mpeg",
+  wav: "audio/wav",
+};
+
 /** Adjuntos que no son fotos (audios, PDF, video corto). */
 export const MAX_INQUIRY_FILES = 8;
 /** Vercel corta los pedidos de más de 4,5 MB: el tope real es este. */

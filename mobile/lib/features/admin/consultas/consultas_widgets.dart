@@ -160,7 +160,7 @@ class PendingOrderBanner extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     'Total del pedido: ${formatConsultaMoney(total)}',
-                    style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Brand.gold),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Brand.gold),
                   ),
                 ],
                 const SizedBox(height: 4),

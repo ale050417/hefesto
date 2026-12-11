@@ -5,9 +5,10 @@ import { z } from "zod";
 import { getStaffUser } from "@/core/auth/session";
 import { isAdmin } from "@/core/auth/permissions";
 import { type ActionResult, toActionError } from "@/core/errors";
-import { periodStartKey } from "./pricing";
 import * as repo from "./repository";
+import { apiTotalSchema, budgetSchema, topupSchema } from "./schemas";
 import { deleteChatWithFiles } from "./service";
+import { TOPUP_NEEDS_BUDGET, topupStaffBudget } from "./team";
 
 const NOT_ALLOWED = {
   ok: false as const,
@@ -34,19 +35,16 @@ export async function deleteChatAction(id: string): Promise<ActionResult> {
 
 /* ---------- Saldos del equipo (SOLO el dueño) ---------- */
 
-const budgetSchema = z.object({
-  profileId: z.uuid(),
-  limitUsd: z.number().min(0).max(1000),
-  renewalDay: z.number().int().min(1).max(28),
-});
-
 /** Fija cuánto tiene una persona por mes y qué día se renueva. */
 export async function saveBudgetAction(input: unknown): Promise<ActionResult> {
   if (!(await isAdmin())) return NOT_ALLOWED;
   const parsed = budgetSchema.safeParse(input);
   if (!parsed.success) return INVALID;
   try {
-    await repo.upsertBudget(parsed.data.profileId, parsed.data);
+    await repo.upsertBudget(parsed.data.profileId, {
+      limitUsd: parsed.data.limitUsd,
+      renewalDay: parsed.data.renewalDay,
+    });
     revalidatePath("/admin/ia");
     return { ok: true };
   } catch (error) {
@@ -54,32 +52,22 @@ export async function saveBudgetAction(input: unknown): Promise<ActionResult> {
   }
 }
 
-const topupSchema = z.object({
-  profileId: z.uuid(),
-  amountUsd: z.number().positive().max(1000),
-});
-
 /** Suma saldo extra para lo que queda del mes en curso. */
 export async function topupBudgetAction(input: unknown): Promise<ActionResult> {
   if (!(await isAdmin())) return NOT_ALLOWED;
   const parsed = topupSchema.safeParse(input);
   if (!parsed.success) return INVALID;
   try {
-    const budget = await repo.findBudget(parsed.data.profileId);
-    if (!budget) {
-      return {
-        ok: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "Primero asignale un saldo mensual.",
-        },
-      };
-    }
-    await repo.addTopup(
+    const added = await topupStaffBudget(
       parsed.data.profileId,
       parsed.data.amountUsd,
-      periodStartKey(budget.renewalDay),
     );
+    if (!added) {
+      return {
+        ok: false,
+        error: { code: "NOT_FOUND", message: TOPUP_NEEDS_BUDGET },
+      };
+    }
     revalidatePath("/admin/ia");
     return { ok: true };
   } catch (error) {
@@ -101,11 +89,6 @@ export async function removeBudgetAction(
     return { ok: false, error: toActionError(error) };
   }
 }
-
-const apiTotalSchema = z.object({
-  totalUsd: z.number().min(0).max(100_000),
-  renewalDay: z.number().int().min(1).max(28),
-});
 
 /** El total de API que el dueño tiene por mes y qué día se le renueva. */
 export async function saveApiTotalAction(

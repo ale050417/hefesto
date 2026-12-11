@@ -4,7 +4,12 @@ import { z } from "zod";
 import { getCurrentUser } from "@/core/auth/session";
 import { can } from "@/core/auth/permissions";
 import { type ActionResult, toActionError } from "@/core/errors";
-import { getChat, postChatMessage, type ChatMessageView } from "./chat";
+import {
+  getChat,
+  postChatMessage,
+  readChatAudio,
+  type ChatMessageView,
+} from "./chat";
 import * as flow from "./flow";
 import {
   chatMessageSchema,
@@ -230,7 +235,10 @@ export async function getInquiryChatAction(
   }
 }
 
-/** Manda un mensaje (FormData: inquiryId, body y, opcional, file = una foto). */
+/**
+ * Manda un mensaje (FormData: inquiryId, body y, opcionales, file = una foto
+ * y audio = un audio grabado).
+ */
 export async function sendInquiryMessageAction(
   formData: FormData,
 ): Promise<ActionResult<ChatMessageView>> {
@@ -253,10 +261,12 @@ export async function sendInquiryMessageAction(
     if (file.size > MAX_BYTES) return invalid("La foto supera los 8 MB");
     image = Buffer.from(await file.arrayBuffer());
   }
+  const audio = await readChatAudio(formData.get("audio"));
+  if (audio && "error" in audio) return invalid(audio.error);
   try {
     const data = await postChatMessage(
       id.data,
-      { body: body.data.body, image },
+      { body: body.data.body, image, audio },
       actor,
     );
     return { ok: true, data };

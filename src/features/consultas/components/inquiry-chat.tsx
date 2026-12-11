@@ -6,7 +6,12 @@ import { cn } from "@/lib/utils";
 import { toast } from "@/stores/toastStore";
 import { getInquiryChatAction, sendInquiryMessageAction } from "../actions";
 import type { ChatMessageView } from "../chat";
-import { MAX_CHAT_BODY } from "../schemas";
+import { MAX_CHAT_BODY, chatAudioExt } from "../schemas";
+import {
+  MAX_AUDIO_SECONDS,
+  formatSeconds,
+  useAudioRecorder,
+} from "./use-audio-recorder";
 
 /** Cada cuánto se piden los mensajes nuevos con el chat abierto. */
 const POLL_MS = 4_000;
@@ -24,7 +29,7 @@ const dayKey = (iso: string) => new Date(iso).toDateString();
 
 /**
  * Chat en vivo de una consulta (pedido de Ale, 2026-11-25): la vendedora y el
- * operador conversan acá, con texto y fotos, hasta dejar todo definido. Los
+ * operador conversan acá, con texto, fotos y audios, hasta dejar todo definido. Los
  * mensajes nuevos se piden solos cada pocos segundos mientras está abierto.
  *
  * `footer` es para la acción del operador ("Crear cotización").
@@ -52,6 +57,12 @@ export function InquiryChat({
   const lastAt = useRef<string | null>(null);
   // ¿Estaba mirando el final? Solo entonces se baja solo al llegar algo.
   const atBottom = useRef(true);
+  // Audio grabado acá mismo (sugerencia de Agustín, 2026-12-10).
+  const onRecorderError = useCallback(
+    (message: string) => toast(message, "danger"),
+    [],
+  );
+  const rec = useAudioRecorder(onRecorderError);
 
   const append = useCallback((incoming: ChatMessageView[]) => {
     if (incoming.length === 0) return;
@@ -126,7 +137,7 @@ export function InquiryChat({
 
   async function send() {
     const body = text.trim();
-    if ((!body && !photo) || sending) return;
+    if ((!body && !photo && !rec.audio) || sending || rec.recording) return;
     setSending(true);
     try {
       const fd = new FormData();
@@ -135,6 +146,15 @@ export function InquiryChat({
       if (photo) {
         // Una foto de celular pesa varios MB: se achica antes de subir.
         fd.set("file", await compressImageToWebp(photo, 1600));
+      }
+      if (rec.audio) {
+        const ext = chatAudioExt(rec.audio.blob.type) ?? "webm";
+        fd.set(
+          "audio",
+          new File([rec.audio.blob], `audio.${ext}`, {
+            type: rec.audio.blob.type,
+          }),
+        );
       }
       const res = await sendInquiryMessageAction(fd);
       if (!res.ok) {
@@ -145,6 +165,7 @@ export function InquiryChat({
       append([res.data]);
       setText("");
       pickPhoto(null);
+      rec.clear();
       if (fileRef.current) fileRef.current.value = "";
     } catch {
       toast("No se pudo enviar. Probá de nuevo.", "danger");
@@ -224,6 +245,14 @@ export function InquiryChat({
                       />
                     </button>
                   ) : null}
+                  {m.audio ? (
+                    <audio
+                      controls
+                      preload="metadata"
+                      src={m.audio}
+                      className="h-10 w-[240px] max-w-full"
+                    />
+                  ) : null}
                   {m.body ? (
                     <p className="text-sm break-words whitespace-pre-wrap">
                       {m.body}
@@ -260,6 +289,51 @@ export function InquiryChat({
         </div>
       ) : null}
 
+      {rec.recording ? (
+        <div
+          className="flex flex-wrap items-center gap-3 rounded-md border border-[var(--border)] px-3 py-2"
+          role="status"
+        >
+          <span className="text-danger animate-pulse text-sm font-semibold">
+            ● Grabando {formatSeconds(rec.seconds)}
+          </span>
+          <span className="text-faint text-[11.5px]">
+            hasta {formatSeconds(MAX_AUDIO_SECONDS)}
+          </span>
+          <span className="ml-auto flex gap-2">
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={rec.cancel}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={rec.stop}
+            >
+              Listo
+            </button>
+          </span>
+        </div>
+      ) : rec.audio ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <audio
+            controls
+            src={rec.audio.url}
+            className="h-10 w-[240px] max-w-full"
+          />
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={rec.clear}
+          >
+            Quitar audio
+          </button>
+        </div>
+      ) : null}
+
       <div className="flex items-end gap-2">
         <input
           ref={fileRef}
@@ -276,6 +350,19 @@ export function InquiryChat({
           onClick={() => fileRef.current?.click()}
         >
           📷
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          title="Grabar un audio"
+          aria-label="Grabar un audio"
+          disabled={rec.recording || sending}
+          onClick={() => {
+            rec.clear();
+            void rec.start();
+          }}
+        >
+          🎤
         </button>
         <textarea
           className="textarea"
@@ -307,7 +394,9 @@ export function InquiryChat({
         <button
           type="button"
           className="btn btn-primary"
-          disabled={sending || (!text.trim() && !photo)}
+          disabled={
+            sending || rec.recording || (!text.trim() && !photo && !rec.audio)
+          }
           onClick={() => void send()}
         >
           {sending ? "Enviando…" : "Enviar"}

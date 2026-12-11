@@ -19,10 +19,15 @@ class AdminModuleInfo {
   final String group;
 
   /// Módulo de permisos del servidor (`PERM_MODULES`): se muestra solo si el
-  /// usuario tiene `ver` sobre él.
-  final String permission;
+  /// usuario tiene `ver` sobre él. Null = no depende de un permiso: lo ve todo
+  /// el equipo (el Asistente IA, igual que en el menú de la web).
+  final String? permission;
   final String route;
 }
+
+/// ¿Le aparece [m] a esta persona en "Más"? [can] es `MeInfo.can`.
+bool moduleVisible(AdminModuleInfo m, bool Function(String module, String action) can) =>
+    m.permission == null || can(m.permission!, 'ver');
 
 /// Orden y agrupación = sidebar de la web.
 const adminModules = <AdminModuleInfo>[
@@ -144,6 +149,18 @@ const adminModules = <AdminModuleInfo>[
     group: 'Análisis',
     permission: 'calculadora',
     route: '/admin/m/calculadora',
+  ),
+  // Asistente IA con saldo (pedido de Agustín, 2026-12-11: tenerlo también
+  // en la app). Sin permiso: lo ve todo el equipo; quien no tiene saldo
+  // asignado ve el aviso adentro.
+  AdminModuleInfo(
+    key: 'ia',
+    title: 'Asistente IA',
+    subtitle: 'Claude, para lo que necesites',
+    icon: Icons.auto_awesome_rounded,
+    group: 'Sistema',
+    permission: null,
+    route: '/admin/m/ia',
   ),
   AdminModuleInfo(
     key: 'configuracion',

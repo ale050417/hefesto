@@ -9,67 +9,13 @@ import {
   type StaffBudgetRow,
 } from "@/features/ia/components/budget-admin";
 import { IaChat, type ChatMessageView } from "@/features/ia/components/ia-chat";
-import {
-  budgetStatus,
-  DEFAULT_EFFORT,
-  DEFAULT_MODEL,
-  IA_EFFORT_IDS,
-  IA_MODEL_IDS,
-  keyToDate,
-  nextRenewalKey,
-  periodStartKey,
-  type IaEffort,
-  type IaModel,
-} from "@/features/ia/pricing";
 import * as repo from "@/features/ia/repository";
 import { getBudgetStatus, isIaConfigured } from "@/features/ia/service";
+import { loadApiTotal, loadStaffBudgets } from "@/features/ia/team";
+import { chatSettings, toMessageView } from "@/features/ia/views";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Asistente IA" };
-
-/** El equipo con su saldo y lo gastado este mes (vista del dueño). */
-async function loadStaffBudgets(): Promise<StaffBudgetRow[]> {
-  const staff = await repo.listStaffWithBudgets();
-  return Promise.all(
-    staff.map(async (s) => {
-      if (s.limitUsd === undefined) {
-        return { id: s.id, name: s.name ?? "Sin nombre", status: null };
-      }
-      const budget = {
-        limitUsd: s.limitUsd,
-        renewalDay: s.renewalDay ?? 1,
-        topupUsd: s.topupUsd ?? 0,
-        topupPeriod: s.topupPeriod ?? null,
-      };
-      const spent = await repo.sumSpentSince(
-        s.id,
-        keyToDate(periodStartKey(budget.renewalDay)),
-      );
-      return {
-        id: s.id,
-        name: s.name ?? "Sin nombre",
-        renewalDay: budget.renewalDay,
-        status: budgetStatus(budget, spent),
-      };
-    }),
-  );
-}
-
-/** El total de API del dueño contra lo que gastó el equipo este mes. */
-async function loadApiTotal(): Promise<ApiTotalView> {
-  const api = await repo.getApiTotal();
-  const byPerson = await repo.sumSpentByPersonSince(
-    keyToDate(periodStartKey(api.renewalDay)),
-  );
-  return {
-    ...api,
-    spentUsd: byPerson.reduce((sum, p) => sum + p.spentUsd, 0),
-    byPerson: byPerson
-      .map((p) => ({ name: p.name ?? "Sin nombre", spentUsd: p.spentUsd }))
-      .sort((a, b) => b.spentUsd - a.spentUsd),
-    renewsOn: nextRenewalKey(api.renewalDay),
-  };
-}
 
 /**
  * Asistente IA con saldo (pedido de Ale, 2026-12-05): Claude de uso general
@@ -113,21 +59,8 @@ export default async function IaPage({
     chat ? repo.listMessages(chat.id) : Promise.resolve([]),
     [],
   );
-  const messages: ChatMessageView[] = messagesR.value.map((m) => ({
-    role: m.role as "user" | "assistant",
-    body: m.body,
-    files: m.files,
-    costUsd: m.costUsd === null ? null : Number(m.costUsd),
-    model: m.model,
-    effort: m.effort,
-  }));
-
-  const model = IA_MODEL_IDS.includes(chat?.model as IaModel)
-    ? (chat!.model as IaModel)
-    : DEFAULT_MODEL;
-  const effort = IA_EFFORT_IDS.includes(chat?.effort as IaEffort)
-    ? (chat!.effort as IaEffort)
-    : DEFAULT_EFFORT;
+  const messages: ChatMessageView[] = messagesR.value.map(toMessageView);
+  const { model, effort } = chatSettings(chat);
 
   const degraded = [
     budgetR.ok ? null : "tu saldo",

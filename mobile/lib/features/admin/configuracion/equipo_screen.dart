@@ -167,7 +167,7 @@ class MemberTile extends StatelessWidget {
           CircleAvatar(
             radius: 21,
             backgroundColor: Brand.gold.withValues(alpha: 0.16),
-            child: Text(initial, style: const TextStyle(fontWeight: FontWeight.w800, color: Brand.gold, fontSize: 16)),
+            child: Text(initial, style: TextStyle(fontWeight: FontWeight.w800, color: Brand.gold, fontSize: 16)),
           ),
           const SizedBox(width: 12),
           Expanded(

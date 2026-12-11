@@ -304,7 +304,7 @@ class _FaqScreenState extends ConfigFormState<FaqScreen> {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(46),
               foregroundColor: Brand.gold,
-              side: const BorderSide(color: Brand.gold),
+              side: BorderSide(color: Brand.gold),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),
@@ -469,7 +469,7 @@ class _QuoteScreenState extends ConfigFormState<QuoteScreen> {
             style: OutlinedButton.styleFrom(
               minimumSize: const Size.fromHeight(46),
               foregroundColor: Brand.gold,
-              side: const BorderSide(color: Brand.gold),
+              side: BorderSide(color: Brand.gold),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             ),
           ),

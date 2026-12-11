@@ -2646,16 +2646,20 @@ void main() {
       });
     }
 
-    testWidgets('con pocos permisos muestra solo esos módulos; sin ninguno, "Sin acceso"', (tester) async {
+    testWidgets('con pocos permisos muestra solo esos módulos; sin ninguno, solo el Asistente IA', (tester) async {
       await _openPanel(tester, phone: Phone.small, at: '/admin/mas', me: staffWith(const ['clientes', 'reportes'], role: 'operator'));
       expect(find.text('Clientes'), findsOneWidget);
       expect(find.text('Reportes'), findsOneWidget);
       expect(find.text('Productos'), findsNothing);
       expect(find.text('Configuración'), findsNothing);
+      // El Asistente IA no depende de un permiso: lo ve todo el equipo.
+      expect(find.text('Asistente IA'), findsOneWidget);
       await shoot(tester, 'mas_pocos');
 
       await _openPanel(tester, phone: Phone.small, at: '/admin/mas', me: staffWith(const [], role: 'operator'));
-      expect(find.text('Sin acceso'), findsOneWidget);
+      expect(find.text('Asistente IA'), findsOneWidget);
+      expect(find.text('Clientes'), findsNothing);
+      expect(find.text('Sin acceso'), findsNothing);
       await _toEnd(tester);
       _expectAbove(tester, find.text('Volver a la tienda'), find.byType(NavigationBar), reason: '"Volver a la tienda"');
       await shoot(tester, 'mas_sin_modulos');

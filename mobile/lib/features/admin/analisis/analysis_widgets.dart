@@ -217,7 +217,7 @@ class RankedRow extends StatelessWidget {
     required this.value,
     required this.fraction,
     this.subtitle,
-    this.color = Brand.gold,
+    this._color,
   });
 
   final int rank;
@@ -227,7 +227,10 @@ class RankedRow extends StatelessWidget {
 
   /// 0..1 respecto del mayor de la lista.
   final double fraction;
-  final Color color;
+  final Color? _color;
+
+  /// Sin indicar, el color de acento de la tienda.
+  Color get color => _color ?? Brand.gold;
 
   @override
   Widget build(BuildContext context) {

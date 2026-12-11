@@ -335,7 +335,7 @@ class CouponCard extends StatelessWidget {
                               x.code,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Orbitron',
                                 fontWeight: FontWeight.w800,
                                 fontSize: 18,
