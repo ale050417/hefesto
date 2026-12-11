@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -139,7 +139,38 @@ export function ProductForm({
     setMultiCombosState(on);
     setColors([]);
     setColorGrams({});
-    setVariants([]);
+    // Con varias combinaciones los colores se eligen POR combinación, en
+    // "Precio y tamaños": se deja una vacía lista y se lleva la vista ahí
+    // (arreglo de Agustín 2026-12-11: "no me sale para elegir los colores").
+    setVariants(
+      on
+        ? [
+            {
+              label: "",
+              price: "",
+              colorGrams: {},
+              weightGrams: "",
+              colorPrices: {},
+              extrasCost: "",
+              comboColors: [],
+            },
+          ]
+        : [],
+    );
+    if (on) goToCombos();
+  };
+  const combosRef = useRef<HTMLDivElement>(null);
+  const goToCombos = () => {
+    setSecOpen((s) => ({ ...s, precio: true }));
+    // La sección se abre en este mismo render: se espera a que exista.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        combosRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        }),
+      ),
+    );
   };
   // Tamaños O combinaciones (variantes): precargados. comboColors se deriva del
   // label guardado ("Negro + Rojo" → sus colores) para poder editar combos.
@@ -605,7 +636,7 @@ export function ProductForm({
 
         {colorMode === "multi" && multiCombos ? (
           /* ─── COMBINACIONES (multicolor): cada combo con sus colores + Calcular. ─── */
-          <div className="field">
+          <div className="field scroll-mt-4" ref={combosRef}>
             <label className="mb-0">Combinaciones</label>
             <p className="text-faint text-[12px] leading-relaxed">
               Cada combinación (2 o más colores) con su “Calcular” (precio y
@@ -1086,6 +1117,21 @@ export function ProductForm({
                   Varias (el cliente elige)
                 </button>
               </div>
+              {multiCombos ? (
+                <div className="text-dim mt-1.5 flex flex-wrap items-center gap-2 text-[12px]">
+                  <span>
+                    Los colores se eligen en cada combinación, en “Precio y
+                    tamaños”.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={goToCombos}
+                  >
+                    Elegir los colores
+                  </button>
+                </div>
+              ) : null}
             </div>
           ) : null}
 
