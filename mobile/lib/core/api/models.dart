@@ -164,9 +164,12 @@ class ProductDetail {
     required this.productionTime,
     required this.images,
     required this.variants,
+    this.patches,
   });
 
   final Product base;
+  /// Parches (chops): null = no maneja parches.
+  final ProductPatches? patches;
   final String? description;
   final int? printTimeMinutes;
   final int? weightGrams;
@@ -199,7 +202,59 @@ class ProductDetail {
         variants: ((j['variants'] as List?) ?? [])
             .map((e) => ProductVariant.fromJson(e as Map<String, dynamic>))
             .toList(),
+        patches: ProductPatches.fromJson(j['patches']),
       );
+}
+
+/// Parches de un chop (espejo de features/products/patches.ts).
+/// `included`: el diseño ya trae sus parches. `choice`: el cliente elige dónde
+/// (hasta 4) y se SUMA el precio de esa cantidad.
+class ProductPatches {
+  const ProductPatches({required this.mode, this.prices = const {}});
+
+  static const places = ['Frente', 'Izquierda', 'Derecha', 'Abajo'];
+
+  final String mode;
+  /// Cantidad ("1".."4") → cuánto se suma.
+  final Map<String, double> prices;
+
+  bool get isChoice => mode == 'choice';
+  bool get isIncluded => mode == 'included';
+
+  static ProductPatches? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final mode = j['mode'];
+    if (mode != 'included' && mode != 'choice') return null;
+    final raw = j['prices'];
+    return ProductPatches(
+      mode: mode as String,
+      prices: raw is Map
+          ? raw.map((k, v) => MapEntry('$k', (v as num?)?.toDouble() ?? 0))
+          : const {},
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+        'mode': mode,
+        if (isChoice) 'prices': prices,
+      };
+
+  /// Cuántos parches se pueden elegir como máximo (los que tienen precio).
+  int get maxCount {
+    var m = 0;
+    for (var n = 1; n <= 4; n++) {
+      if ((prices['$n'] ?? 0) > 0) m = n;
+    }
+    return m;
+  }
+
+  /// Lo que se suma por [count] parches (0 sin parches; null si no se ofrece).
+  double? extraFor(int count) {
+    if (count == 0) return 0;
+    if (!isChoice) return null;
+    final p = prices['$count'];
+    return p != null && p > 0 ? p : null;
+  }
 }
 
 class CategoryItem {

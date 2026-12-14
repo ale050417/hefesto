@@ -5,6 +5,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../core/api/models.dart';
 import '../../../core/theme/app_theme.dart';
 
 double _d(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
@@ -263,7 +264,11 @@ class AdminProductDetail {
     required this.images,
     required this.costs,
     required this.updatedAt,
+    this.patches,
   });
+
+  /// Parches (chops): null = no maneja parches.
+  final ProductPatches? patches;
 
   final String id;
   final String name;
@@ -341,6 +346,7 @@ class AdminProductDetail {
       colorMode: (j['colorMode'] as String?) ?? 'single',
       colors: ((j['colors'] as List?) ?? const []).map((e) => '$e').toList(),
       colorPrices: _numMap(j['colorPrices']),
+      patches: ProductPatches.fromJson(j['patches']),
       variants: _list(j['variants']).map(AdminProductVariant.fromJson).toList(),
       images: _list(j['images']).map(AdminProductImage.fromJson).toList(),
       costs: j['costs'] is Map

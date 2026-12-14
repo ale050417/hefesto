@@ -10,6 +10,7 @@ import '../admin_widgets.dart';
 import 'catalogo_ui.dart';
 import 'producto_form_screen.dart';
 import 'producto_photos.dart';
+import 'producto_patches_screen.dart';
 import 'producto_variants_screen.dart';
 import 'productos_actions.dart';
 import 'productos_models.dart';
@@ -155,6 +156,19 @@ class _Body extends StatelessWidget {
             ),
             icon: const Icon(Icons.palette_outlined, size: 18),
             label: const Text('Editar colores y tamaños'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('editar-parches'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => AdminProductPatchesScreen(product: p)),
+            ),
+            icon: const Icon(Icons.style_outlined, size: 18),
+            label: Text(p.patches == null
+                ? 'Parches (chops): no lleva'
+                : p.patches!.isIncluded
+                    ? 'Parches: el diseño ya los trae'
+                    : 'Parches: a elección'),
           ),
         ],
         if (p.colors.isNotEmpty) ...[

@@ -97,6 +97,13 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
   int _imageIndex = 0;
   ProductVariant? _variant;
   String? _color;
+  /// Parches a elección (chops): dónde va cada uno, en el orden de la tienda.
+  final Set<String> _patchPlaces = {};
+
+  List<String> get _patchList =>
+      ProductPatches.places.where(_patchPlaces.contains).toList();
+  double? get _patchExtra => d.patches?.extraFor(_patchPlaces.length) ??
+      (_patchPlaces.isEmpty ? 0 : null);
 
   ProductDetail get d => widget.detail;
   bool get _hasColors => d.colorMode == 'single' && d.colors.isNotEmpty;
@@ -119,21 +126,25 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
       ? d.images
       : [if (d.base.primaryImage != null) d.base.primaryImage!];
 
-  double get _unitPrice => saleUnitPrice(
+  double get _unitPrice =>
+      saleUnitPrice(
         basePrice: effectiveBase(d),
         colorMode: d.colorMode,
         productColorPrices: d.colorPrices,
         variant: _variant,
         color: _color,
-      );
+      ) +
+      (_patchExtra ?? 0);
 
   bool get _needsSize => d.variants.length > 1 && _variant == null;
   bool get _needsColor => _hasColors && d.colors.length > 1 && _color == null;
-  bool get _missingChoice => _needsSize || _needsColor;
+  bool get _badPatches => _patchExtra == null;
+  bool get _missingChoice => _needsSize || _needsColor || _badPatches;
 
   /// Qué falta elegir, dicho con precisión (antes decía "tamaño y color"
   /// aunque el producto tuviera una sola de las dos opciones).
   String get _missingLabel {
+    if (_badPatches) return 'Elegí otra cantidad de parches';
     if (_needsSize && _needsColor) return 'Elegí tamaño y color';
     return _needsSize ? 'Elegí un tamaño' : 'Elegí un color';
   }
@@ -153,6 +164,8 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
     final extras = [
       if (_variant != null && d.variants.length > 1) _variant!.label,
       if (_color != null) 'color $_color' else if (d.base.lineColor != null) 'color ${d.base.lineColor}',
+      if (_patchPlaces.isNotEmpty) 'parches: ${_patchList.join(', ')}',
+      if (d.patches?.isIncluded ?? false) 'con los parches del diseño',
     ];
     final message = '¡Hola! Quería consultar por "${d.base.name}"'
         '${extras.isEmpty ? '' : ' (${extras.join(', ')})'}'
@@ -320,6 +333,54 @@ class _ProductBodyState extends ConsumerState<_ProductBody> {
                                   color: _color == col ? Brand.gold : c.border),
                             ),
                         ],
+                      ),
+                    ],
+                    if (d.patches?.isIncluded ?? false) ...[
+                      const SizedBox(height: 22),
+                      Text(
+                        'Este diseño ya viene con sus parches. Si querés sumar '
+                        'o sacar alguno, consultanos por WhatsApp.',
+                        style: TextStyle(color: c.textDim),
+                      ),
+                    ],
+                    if ((d.patches?.isChoice ?? false) && d.patches!.maxCount > 0) ...[
+                      const SizedBox(height: 22),
+                      _Label('Parches (hasta ${d.patches!.maxCount})',
+                          _patchPlaces.isEmpty ? null : _patchList.join(', ')),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final place in ProductPatches.places)
+                            FilterChip(
+                              key: ValueKey('parche-$place'),
+                              label: Text(place),
+                              selected: _patchPlaces.contains(place),
+                              showCheckmark: false,
+                              onSelected: !_patchPlaces.contains(place) &&
+                                      _patchPlaces.length >= d.patches!.maxCount
+                                  ? null
+                                  : (_) => setState(() {
+                                        if (!_patchPlaces.remove(place)) {
+                                          _patchPlaces.add(place);
+                                        }
+                                      }),
+                              side: BorderSide(
+                                  color: _patchPlaces.contains(place)
+                                      ? Brand.gold
+                                      : c.border),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        _patchPlaces.isEmpty
+                            ? 'Sin parches.'
+                            : _patchExtra == null
+                                ? 'No hacemos ${_patchPlaces.length} parches en este diseño.'
+                                : '${_patchPlaces.length} ${_patchPlaces.length == 1 ? 'parche' : 'parches'}: +${formatPrice(_patchExtra!)}',
+                        style: TextStyle(color: c.textDim, fontSize: 12),
                       ),
                     ],
                     if (d.description != null && d.description!.trim().isNotEmpty) ...[
