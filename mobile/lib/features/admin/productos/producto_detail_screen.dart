@@ -185,6 +185,8 @@ class _Body extends StatelessWidget {
           const AdminSectionTitle('Descripción'),
           AdminCard(child: Text(p.description!, style: const TextStyle(fontSize: 14, height: 1.5))),
         ],
+        // Marca el final de la ficha (las pruebas verifican que se llega).
+        const SizedBox(key: ValueKey('ficha-fin'), height: 18),
       ],
     );
   }

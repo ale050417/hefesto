@@ -67,14 +67,16 @@ class VariantDraft {
 
   if (kind == ColorKind.combos) {
     final combos = sizes.where((v) => v.comboColors.length >= 2).toList();
-    if (combos.isEmpty)
+    if (combos.isEmpty) {
       return (
         body: null,
         error: 'Agregá al menos una combinación (2 o más colores).',
       );
+    }
     final prices = combos.map((v) => v.price ?? 0).where((n) => n > 0).toList();
-    if (prices.isEmpty)
+    if (prices.isEmpty) {
       return (body: null, error: 'Poné el precio de al menos una combinación.');
+    }
     return (
       body: {
         'colorMode': 'multi',
@@ -130,8 +132,9 @@ class VariantDraft {
         .map((c) => colorValues[c] ?? 0)
         .where((n) => n > 0)
         .toList();
-    if (prices.isEmpty)
+    if (prices.isEmpty) {
       return (body: null, error: 'Poné el precio de al menos un color.');
+    }
     base = prices.reduce((a, b) => a < b ? a : b);
   }
 
@@ -243,12 +246,13 @@ class _State extends ConsumerState<AdminProductVariantsScreen> {
     } on ApiException catch (e) {
       if (mounted) showSnack(context, e.message, error: true);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         showSnack(
           context,
           'Ocurrió un error inesperado. Probá de nuevo.',
           error: true,
         );
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

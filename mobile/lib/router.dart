@@ -8,6 +8,7 @@ import 'features/admin/clientes/clientes_screen.dart';
 import 'features/admin/produccion/produccion_screen.dart';
 import 'features/admin/fallas/fallas_screen.dart';
 import 'features/admin/arreglos/arreglos_screen.dart';
+import 'features/admin/resenas/resenas_screen.dart';
 import 'features/admin/consultas/consultas_screen.dart';
 import 'features/admin/productos/productos_screen.dart';
 import 'features/admin/categorias/categorias_screen.dart';
@@ -19,7 +20,8 @@ import 'features/admin/calculadora/calculadora_screen.dart';
 import 'features/admin/configuracion/configuracion_screen.dart';
 import 'features/admin/auditoria/auditoria_screen.dart';
 import 'features/admin/ia/ia_screen.dart';
-import 'features/admin/notificaciones/notifications_api.dart' show notificationsRoute;
+import 'features/admin/notificaciones/notifications_api.dart'
+    show notificationsRoute;
 import 'features/admin/notificaciones/notifications_screen.dart';
 import 'features/admin/admin_more_screen.dart';
 import 'features/admin/dashboard_screen.dart';
@@ -49,54 +51,83 @@ final routerProvider = Provider<GoRouter>((ref) {
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _Shell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/catalogo',
-              builder: (_, state) => CatalogScreen(
-                key: ValueKey(state.uri.toString()),
-                category: state.uri.queryParameters['category'],
-                onSale: state.uri.queryParameters['onSale'] == 'true',
-                sort: state.uri.queryParameters['sort'],
-                focusSearch: state.uri.queryParameters['focus'] == 'search',
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/catalogo',
+                builder: (_, state) => CatalogScreen(
+                  key: ValueKey(state.uri.toString()),
+                  category: state.uri.queryParameters['category'],
+                  onSale: state.uri.queryParameters['onSale'] == 'true',
+                  sort: state.uri.queryParameters['sort'],
+                  focusSearch: state.uri.queryParameters['focus'] == 'search',
+                ),
               ),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/favoritos', builder: (_, _) => const FavoritesScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/cuenta', builder: (_, _) => const AccountScreen()),
-          ]),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/favoritos',
+                builder: (_, _) => const FavoritesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/cuenta',
+                builder: (_, _) => const AccountScreen(),
+              ),
+            ],
+          ),
         ],
       ),
       // --- Panel de administración (staff). Su propia barra inferior. ---
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => AdminShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/admin', builder: (_, _) => const AdminDashboardScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: '/admin/ventas',
-              builder: (_, state) => AdminSalesScreen(
-                key: ValueKey(state.uri.toString()),
-                initialStatus: state.uri.queryParameters['status'],
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin',
+                builder: (_, _) => const AdminDashboardScreen(),
               ),
-            ),
-          ]),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/ventas',
+                builder: (_, state) => AdminSalesScreen(
+                  key: ValueKey(state.uri.toString()),
+                  initialStatus: state.uri.queryParameters['status'],
+                ),
+              ),
+            ],
+          ),
           // Tercera pestaña: la cola de impresión (2026-11-17, pedido del
           // operador: tenerla a mano para mover los pedidos más rápido). El
           // stock de filamentos pasó a ser un módulo de "Más".
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/admin/cola', builder: (_, _) => const AdminProduccionScreen()),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(path: '/admin/mas', builder: (_, _) => const AdminMoreScreen()),
-          ]),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/cola',
+                builder: (_, _) => const AdminProduccionScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/admin/mas',
+                builder: (_, _) => const AdminMoreScreen(),
+              ),
+            ],
+          ),
         ],
       ),
       // Módulos del panel (se abren sobre la barra del panel).
@@ -119,6 +150,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/admin/m/arreglos',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const AdminArreglosScreen(),
+      ),
+      GoRoute(
+        path: '/admin/m/resenas',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const AdminResenasScreen(),
       ),
       GoRoute(
         path: '/admin/m/consultas',
@@ -201,7 +237,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/ingresar', builder: (_, _) => const LoginScreen()),
       GoRoute(path: '/registro', builder: (_, _) => const RegisterScreen()),
       // Se abre sola al tocar el link del correo de "recuperar contraseña".
-      GoRoute(path: '/nueva-clave', builder: (_, _) => const NewPasswordScreen()),
+      GoRoute(
+        path: '/nueva-clave',
+        builder: (_, _) => const NewPasswordScreen(),
+      ),
     ],
   );
 });
@@ -211,19 +250,19 @@ class _NotFoundScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: EmptyView(
-            icon: Icons.explore_off_rounded,
-            title: 'No encontramos esa pantalla',
-            subtitle: 'Puede que el enlace esté viejo o incompleto.',
-            action: GoldButton(
-              label: 'Ir al inicio',
-              expand: false,
-              onPressed: () => context.go('/'),
-            ),
-          ),
+    body: SafeArea(
+      child: EmptyView(
+        icon: Icons.explore_off_rounded,
+        title: 'No encontramos esa pantalla',
+        subtitle: 'Puede que el enlace esté viejo o incompleto.',
+        action: GoldButton(
+          label: 'Ir al inicio',
+          expand: false,
+          onPressed: () => context.go('/'),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Barra de navegación inferior (Inicio · Catálogo · Favoritos · Cuenta).

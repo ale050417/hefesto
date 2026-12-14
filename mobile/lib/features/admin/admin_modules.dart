@@ -26,8 +26,10 @@ class AdminModuleInfo {
 }
 
 /// ¿Le aparece [m] a esta persona en "Más"? [can] es `MeInfo.can`.
-bool moduleVisible(AdminModuleInfo m, bool Function(String module, String action) can) =>
-    m.permission == null || can(m.permission!, 'ver');
+bool moduleVisible(
+  AdminModuleInfo m,
+  bool Function(String module, String action) can,
+) => m.permission == null || can(m.permission!, 'ver');
 
 /// Orden y agrupación = sidebar de la web.
 const adminModules = <AdminModuleInfo>[
@@ -104,6 +106,15 @@ const adminModules = <AdminModuleInfo>[
     group: 'Catálogo',
     permission: 'productos',
     route: '/admin/m/categorias',
+  ),
+  AdminModuleInfo(
+    key: 'resenas',
+    title: 'Reseñas',
+    subtitle: 'Aprobar u ocultar lo que dejan los clientes',
+    icon: Icons.reviews_rounded,
+    group: 'Catálogo',
+    permission: 'resenas',
+    route: '/admin/m/resenas',
   ),
   AdminModuleInfo(
     key: 'descuentos',

@@ -846,7 +846,7 @@ void main() {
         }
         await shoot(tester, 'ficha_acciones');
         await scrollToEnd(tester, scrollable: list);
-        expectReachable(tester, find.textContaining('se cargan desde el panel web'), what: 'la nota final');
+        expectReachable(tester, find.byKey(const ValueKey('ficha-fin')), what: 'el final de la ficha');
         await shoot(tester, 'ficha_fin');
       });
 
@@ -866,7 +866,7 @@ void main() {
           n++;
         }
         await scrollToEnd(tester, scrollable: list);
-        expectReachable(tester, find.textContaining('se cargan desde el panel web'), what: 'la nota final');
+        expectReachable(tester, find.byKey(const ValueKey('ficha-fin')), what: 'el final de la ficha');
         await shoot(tester, 'ficha_extrema_fin');
       });
 
@@ -876,7 +876,7 @@ void main() {
         await shoot(tester, 'ficha_minima');
         await _reveal(tester, find.text('Sin categoría'), detailScroll());
         await scrollToEnd(tester, scrollable: detailScroll());
-        expectReachable(tester, find.textContaining('se cargan desde el panel web'), what: 'la nota final');
+        expectReachable(tester, find.byKey(const ValueKey('ficha-fin')), what: 'el final de la ficha');
         await shoot(tester, 'ficha_minima_fin');
 
         final repo = FakeProductosRepo();
@@ -1689,7 +1689,7 @@ void main() {
         n++;
       }
       await scrollToEnd(tester, scrollable: list);
-      expectReachable(tester, find.textContaining('se cargan desde el panel web'), what: 'la nota final');
+      expectReachable(tester, find.byKey(const ValueKey('ficha-fin')), what: 'el final de la ficha');
       await shoot(tester, 'grande_ficha_fin');
 
       await _reveal(tester, find.text('Eliminar'), list);

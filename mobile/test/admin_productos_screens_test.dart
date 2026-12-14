@@ -646,8 +646,8 @@ void main() {
         final source = FakePhotoSource();
         final repo = await openDetail(tester, 'producto_fotos_borrador', _draftDetail, source);
         expect(find.text('Sin fotos no se puede publicar.'), findsOneWidget);
-        expect(find.textContaining('panel web'), findsOneWidget, reason: 'solo la nota de colores y tamaños');
-        expect(find.text('Los colores y los tamaños se cargan desde el panel web.'), findsOneWidget);
+        expect(find.textContaining('panel web'), findsNothing);
+        expect(find.text('Editar colores y tamaños'), findsOneWidget);
         expect(find.textContaining('La primera queda de portada'), findsOneWidget);
         await tester.tap(find.widgetWithText(OutlinedButton, 'Sumar fotos'));
         await _pumpFrames(tester, 8);
