@@ -36,7 +36,21 @@ export const productPatchesSchema = z
         )
         .refine((p) => Object.keys(p).length > 0, {
           message: "Poné el precio de al menos una cantidad de parches",
-        }),
+        })
+        // Seguidas desde 1 (1, 2, 3…): así el cliente nunca puede marcar una
+        // cantidad que no se ofrece (Ale, 2026-12-14).
+        .refine(
+          (p) => {
+            const n = Object.keys(p).length;
+            return [1, 2, 3, 4]
+              .slice(0, n)
+              .every((k) => (p[String(k) as "1"] ?? 0) > 0);
+          },
+          {
+            message:
+              "Las cantidades de parches tienen que ir seguidas desde 1 (por ejemplo 1, 2 y 3; no 1 y 3)",
+          },
+        ),
     }),
   ])
   .nullable();

@@ -1243,8 +1243,9 @@ export function ProductForm({
               <div className="mt-2">
                 <p className="text-faint mb-2 text-xs">
                   El cliente elige dónde (frente, izquierda, derecha, abajo). Lo
-                  que pongas acá se SUMA al precio. Vacío = esa cantidad no se
-                  ofrece.
+                  que pongas acá se SUMA al precio. Cargá las cantidades
+                  seguidas desde 1: el cliente marca hasta la última que tenga
+                  precio.
                 </p>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                   {["1", "2", "3", "4"].map((n) => (

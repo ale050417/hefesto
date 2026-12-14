@@ -25,6 +25,15 @@ import 'productos_providers.dart';
   if (clean.isEmpty) {
     return (body: null, error: 'Poné el precio de al menos una cantidad de parches.');
   }
+  // Seguidas desde 1: así el cliente nunca marca una cantidad sin precio.
+  for (var n = 1; n <= clean.length; n++) {
+    if (!clean.containsKey('$n')) {
+      return (
+        body: null,
+        error: 'Las cantidades tienen que ir seguidas desde 1 (por ejemplo 1, 2 y 3; no 1 y 3).',
+      );
+    }
+  }
   return (
     body: {
       'patches': {'mode': 'choice', 'prices': clean},
@@ -141,7 +150,7 @@ class _State extends ConsumerState<AdminProductPatchesScreen> {
             ),
             if (_mode == 'choice') ...[
               const AdminSectionTitle('Cuánto se suma al precio'),
-              const Text('Vacío = esa cantidad no se ofrece.'),
+              const Text('Cargalas seguidas desde 1: el cliente marca hasta la última que tenga precio.'),
               const SizedBox(height: 8),
               for (var n = 1; n <= 4; n++)
                 Padding(

@@ -9,7 +9,7 @@ import {
 
 const choice = {
   mode: "choice" as const,
-  prices: { "1": 2000, "2": 3500, "4": 6000 },
+  prices: { "1": 2000, "2": 3500 },
 };
 
 describe("parches", () => {
@@ -29,7 +29,7 @@ describe("parches", () => {
     expect(normalizePatchPlaces(["Atrás"])).toBeNull();
   });
   it("cantidades ofrecidas y etiqueta", () => {
-    expect(patchCountsOffered(choice)).toEqual([1, 2, 4]);
+    expect(patchCountsOffered(choice)).toEqual([1, 2]);
     expect(patchesLabel(choice, ["Frente"])).toBe("Parches: Frente");
     expect(patchesLabel({ mode: "included" }, null)).toBe(
       "Con los parches del diseño",
@@ -46,5 +46,11 @@ describe("parches", () => {
     ).toBe(false);
     expect(productPatchesSchema.safeParse(null).success).toBe(true);
     expect(productPatchesSchema.safeParse(choice).success).toBe(true);
+    expect(
+      productPatchesSchema.safeParse({
+        mode: "choice",
+        prices: { "1": 1, "3": 2 },
+      }).success,
+    ).toBe(false);
   });
 });

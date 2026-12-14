@@ -9,10 +9,11 @@ void main() {
       'patches': {'mode': 'included'},
     });
     expect(buildPatchesBody('choice', {'1': '', '2': '0'}).error, isNotNull);
-    expect(buildPatchesBody('choice', {'1': '2000', '3': '4500,5'}).body, {
+    expect(buildPatchesBody('choice', {'1': '2000', '3': '4500,5'}).error, isNotNull);
+    expect(buildPatchesBody('choice', {'1': '2000', '2': '4500,5'}).body, {
       'patches': {
         'mode': 'choice',
-        'prices': {'1': 2000.0, '3': 4500.5},
+        'prices': {'1': 2000.0, '2': 4500.5},
       },
     });
   });
