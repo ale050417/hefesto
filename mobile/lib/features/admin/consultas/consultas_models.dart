@@ -78,6 +78,7 @@ class Consulta {
     this.confirmedAt,
     this.chatMessages = 0,
     this.chatUnread = 0,
+    this.extraItems = const [],
   });
 
   final String id;
@@ -153,6 +154,9 @@ class Consulta {
   final DateTime? answeredAt;
   final DateTime? confirmedAt;
 
+  /// Otros productos de la misma cotización (arreglo de Agustín, 2026-12-12).
+  final List<ConsultaExtraItem> extraItems;
+
   /// "12 × Llavero" (sin el número cuando es una sola unidad).
   String get heading => quantity > 1 ? '$quantity × $title' : title;
 
@@ -160,7 +164,9 @@ class Consulta {
   double? get total => (unitPrice != null && quantity > 1) ? unitPrice! * quantity : null;
 
   /// Lo que va a valer el pedido al confirmar (precio × cantidad).
-  double? get orderTotal => unitPrice == null ? null : unitPrice! * quantity;
+  double? get orderTotal => unitPrice == null
+      ? null
+      : unitPrice! * quantity + extraItems.fold<double>(0, (s, e) => s + e.unitPrice * e.quantity);
 
   /// Ya tiene su pedido (pendiente de pago mientras está cotizada; confirmado
   /// cuando el cliente señó).
@@ -219,6 +225,7 @@ class Consulta {
       createdAt: dateOf(j['createdAt']),
       answeredAt: dateOf(j['answeredAt']),
       confirmedAt: dateOf(j['confirmedAt']),
+      extraItems: mapsOf(j['extraItems']).map(ConsultaExtraItem.fromJson).toList(),
       chatMessages: _count(j['chatMessages']),
       chatUnread: _count(j['chatUnread']),
     );
@@ -490,6 +497,57 @@ double convertTypedPrice(double typed, {required PriceMode to, required int quan
 double calculatorPriceFor(double piecePrice, PriceMode mode, int quantity) =>
     mode == PriceMode.total ? piecePrice * quantity : piecePrice;
 
+/// Otro producto de la misma cotización (arreglo de Agustín, 2026-12-12).
+/// Precio y costeo por UNIDAD, como el principal; cada uno tiene su pedido.
+class ConsultaExtraItem {
+  const ConsultaExtraItem({
+    required this.title,
+    required this.quantity,
+    required this.unitPrice,
+    this.calc,
+    this.unitCost,
+  });
+
+  final String title;
+  final int quantity;
+  final double unitPrice;
+  final RespuestaCalc? calc;
+
+  /// Costo cargado a mano (solo si no hay [calc]).
+  final double? unitCost;
+
+  bool get hasCost => (calc?.isComplete ?? false) || (unitCost ?? 0) > 0;
+
+  factory ConsultaExtraItem.fromJson(Map<String, dynamic> j) {
+    final grams = numOf(j['grams']);
+    final minutes = intOf(j['printMinutes']);
+    final calc = RespuestaCalc(
+      filamentId: strOrNull(j['filamentId']),
+      material: strOrNull(j['material']),
+      grams: grams,
+      printMinutes: minutes,
+    );
+    return ConsultaExtraItem(
+      title: strOf(j['title']),
+      quantity: intOf(j['quantity'], 1),
+      unitPrice: numOf(j['unitPrice']),
+      calc: calc.isComplete ? calc : null,
+      unitCost: j['unitCost'] == null ? null : numOf(j['unitCost']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'title': title.trim(),
+        'quantity': quantity,
+        'unitPrice': unitPrice,
+        'unitCost': calc != null ? null : unitCost,
+        'filamentId': calc?.filamentId,
+        'material': calc?.material,
+        'grams': calc?.grams,
+        'printMinutes': calc?.printMinutes,
+      };
+}
+
 /// Respuesta del operador a una consulta.
 class RespuestaDraft {
   const RespuestaDraft({
@@ -503,9 +561,13 @@ class RespuestaDraft {
     this.deliveryTime = '',
     this.note = '',
     this.message,
+    this.extraItems = const [],
   });
 
   final double unitPrice;
+
+  /// Otros productos de la misma cotización.
+  final List<ConsultaExtraItem> extraItems;
 
   /// Datos de la calculadora (lo normal).
   final RespuestaCalc? calc;
@@ -542,6 +604,7 @@ class RespuestaDraft {
         'deliveryTime': _opt(deliveryTime),
         'note': _opt(note),
         'message': message == null ? null : _opt(message!),
+        'extraItems': [for (final e in extraItems) e.toJson()],
       };
 }
 

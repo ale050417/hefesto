@@ -870,6 +870,7 @@ void main() {
         'deliveryTime': '5 días hábiles',
         'note': null,
         'message': null,
+        'extraItems': <Object?>[],
       });
     });
 
@@ -986,6 +987,7 @@ void main() {
         'deliveryTime': '5 días hábiles',
         'note': 'Con argolla incluida.',
         'message': null,
+        'extraItems': <Object?>[],
       });
       // El resultado: el mensaje que armó el servidor, listo para mandar.
       expect(find.text('Cotización creada'), findsOneWidget);

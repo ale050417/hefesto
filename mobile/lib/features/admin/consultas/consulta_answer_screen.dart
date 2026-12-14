@@ -8,6 +8,7 @@ import '../../../core/widgets/common.dart';
 import '../analisis/ar_number.dart';
 import '../calculadora/price_estimator_sheet.dart';
 import '../filamentos/shared_widgets.dart';
+import 'consulta_extra_item_screen.dart';
 import 'consulta_product_picker.dart';
 import 'consultas_api.dart';
 import 'consultas_models.dart';
@@ -55,6 +56,27 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
   RespuestaCalc? _calc;
   bool _recalculated = false;
 
+  /// Otros productos de la misma cotización (arreglo de Agustín, 2026-12-12).
+  late List<ConsultaExtraItem> _extras;
+  bool _extrasChanged = false;
+
+  Future<void> _editExtra([int? index]) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final item = await Navigator.of(context).push<ConsultaExtraItem>(
+      MaterialPageRoute(builder: (_) => ConsultaExtraItemScreen(initial: index == null ? null : _extras[index])),
+    );
+    if (item == null || !mounted) return;
+    setState(() {
+      if (index == null) {
+        _extras.add(item);
+      } else {
+        _extras[index] = item;
+      }
+      _extrasChanged = true;
+      _serverError = null;
+    });
+  }
+
   /// Producto de la tienda con el que se rellenó la respuesta (solo aviso).
   String? _loadedFrom;
 
@@ -75,6 +97,7 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
     String money(double? v) => v == null ? '' : arEditText(v);
     _unitPrice = TextEditingController(text: money(q.unitPrice));
     _calc = q.calc;
+    _extras = [...q.extraItems];
     _delivery = TextEditingController(text: q.deliveryTime ?? '');
     _bulkPrice = TextEditingController(text: money(q.bulkPrice));
     _bulkFrom = TextEditingController(text: q.bulkFrom?.toString() ?? '');
@@ -193,6 +216,7 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
         : (q.unitPrice == null || (unit - q.unitPrice!).abs() > 0.005);
     return priceChanged ||
         _recalculated ||
+        _extrasChanged ||
         _delivery.text.trim() != (q.deliveryTime ?? '') ||
         _bulkPrice.text.trim() != money(q.bulkPrice) ||
         _bulkFrom.text.trim() != (q.bulkFrom?.toString() ?? '') ||
@@ -238,7 +262,9 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
               colors: _colors.text,
               deliveryTime: _delivery.text,
               note: _note.text,
-              message: messageToSend(typed: _message.text, saved: _q.message),
+              // Con otros productos cambiados, el mensaje se rearma solo.
+              message: _extrasChanged ? null : messageToSend(typed: _message.text, saved: _q.message),
+              extraItems: _extras,
             ),
           );
       // La cotización crea (o reemplaza) el pedido en pendiente de pago:
@@ -395,6 +421,38 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
                               'guardado el costo para cuando se confirme el pedido.',
                       style: TextStyle(fontSize: 12, height: 1.35, color: c.textFaint),
                     ),
+                  const SizedBox(height: 18),
+                  const SectionLabel('Otros productos de la cotización'),
+                  const SizedBox(height: 8),
+                  for (var i = 0; i < _extras.length; i++)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        title: Text(_extras[i].quantity > 1 ? '${_extras[i].quantity} × ${_extras[i].title}' : _extras[i].title),
+                        subtitle: Text(_extras[i].quantity > 1
+                            ? '${formatConsultaMoney(_extras[i].unitPrice)} c/u · ${formatConsultaMoney(_extras[i].unitPrice * _extras[i].quantity)}'
+                            : formatConsultaMoney(_extras[i].unitPrice)),
+                        onTap: _saving ? null : () => _editExtra(i),
+                        trailing: IconButton(
+                          tooltip: 'Quitar',
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: _saving
+                              ? null
+                              : () => setState(() {
+                                    _extras.removeAt(i);
+                                    _extrasChanged = true;
+                                  }),
+                        ),
+                      ),
+                    ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _saving ? null : () => _editExtra(),
+                      icon: const Icon(Icons.add_rounded, size: 18),
+                      label: const Text('Agregar otro producto'),
+                    ),
+                  ),
                   const SizedBox(height: 14),
                   textField(_delivery, 'Demora', 'deliveryTime', hint: 'Ej: 5 días hábiles', max: 120),
                   const SizedBox(height: 18),
