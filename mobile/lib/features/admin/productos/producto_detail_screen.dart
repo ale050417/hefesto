@@ -10,6 +10,7 @@ import '../admin_widgets.dart';
 import 'catalogo_ui.dart';
 import 'producto_form_screen.dart';
 import 'producto_photos.dart';
+import 'producto_variants_screen.dart';
 import 'productos_actions.dart';
 import 'productos_models.dart';
 import 'productos_providers.dart';
@@ -146,6 +147,16 @@ class _Body extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           child: Column(children: [for (final s in specs) InfoRow(s.$1, s.$2)]),
         ),
+        if (canEdit) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => AdminProductVariantsScreen(product: p)),
+            ),
+            icon: const Icon(Icons.palette_outlined, size: 18),
+            label: const Text('Editar colores y tamaños'),
+          ),
+        ],
         if (p.colors.isNotEmpty) ...[
           const AdminSectionTitle('Colores'),
           _ColorsCard(product: p),
@@ -174,14 +185,6 @@ class _Body extends StatelessWidget {
           const AdminSectionTitle('Descripción'),
           AdminCard(child: Text(p.description!, style: const TextStyle(fontSize: 14, height: 1.5))),
         ],
-        const SizedBox(height: 18),
-        Center(
-          child: Text(
-            'Los colores y los tamaños se cargan desde el panel web.',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 11.5, color: c.textFaint),
-          ),
-        ),
       ],
     );
   }

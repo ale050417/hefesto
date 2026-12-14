@@ -376,14 +376,25 @@ class CategoryOption {
 }
 
 /// Lo que necesita el formulario: categorías y materiales con filamento cargado.
+/// Un color del muestrario (solo los que tienen filamento cargado).
+class ColorOption {
+  ColorOption({required this.name, this.hex});
+  final String name;
+  final String? hex;
+}
+
 class ProductOptions {
-  ProductOptions({required this.categories, required this.materials});
+  ProductOptions({required this.categories, required this.materials, this.colors = const []});
   final List<CategoryOption> categories;
   final List<String> materials;
+  final List<ColorOption> colors;
 
   factory ProductOptions.fromJson(Map<String, dynamic> j) => ProductOptions(
         categories: _list(j['categories']).map(CategoryOption.fromJson).toList(),
         materials: ((j['materials'] as List?) ?? const []).map((e) => '$e').toList(),
+        colors: _list(j['colors'])
+            .map((c) => ColorOption(name: '${c['name']}', hex: c['hex'] as String?))
+            .toList(),
       );
 }
 

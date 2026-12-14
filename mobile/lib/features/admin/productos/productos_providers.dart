@@ -52,6 +52,11 @@ class ProductosRepo {
     await _api.sendJson('PATCH', '/admin/productos/$id', body: body);
   }
 
+  /// Reemplaza colores, tamaños y combinaciones (mismas reglas que la web).
+  Future<void> saveVariants(String id, Map<String, dynamic> body) async {
+    await _api.sendJson('PUT', '/admin/productos/$id/variantes', body: body);
+  }
+
   Future<void> setFeatured(String id, bool value) => patch(id, {'isFeatured': value});
 
   /// Publicar (`published`) o archivar (`archived`).

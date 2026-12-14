@@ -1,5 +1,8 @@
 import { apiOk, requireApiPerm, withApi } from "@/core/api/respond";
-import { listFilamentsView } from "@/features/inventory/queries";
+import {
+  listFilamentsView,
+  listProductColors,
+} from "@/features/inventory/queries";
 import { toAppCategoryRows } from "@/features/products/admin-api";
 import { listCategoriesAdmin } from "@/features/products/services/catalogService";
 
@@ -17,10 +20,12 @@ export const GET = withApi(
     const auth = await requireApiPerm(request, "productos", "ver");
     if ("response" in auth) return auth.response;
 
-    const [categories, filaments] = await Promise.all([
+    const [categories, filaments, colors] = await Promise.all([
       listCategoriesAdmin(),
       // Si falla la lectura de filamentos el formulario sigue sirviendo.
       listFilamentsView().catch(() => []),
+      // Muestrario de colores con filamento (el mismo del formulario web).
+      listProductColors().catch(() => []),
     ]);
 
     const materials = [
@@ -36,6 +41,7 @@ export const GET = withApi(
         path: c.path,
       })),
       materials,
+      colors: colors.map((c) => ({ name: c.name, hex: c.hex ?? null })),
     });
   },
 );

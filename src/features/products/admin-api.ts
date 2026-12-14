@@ -523,3 +523,85 @@ export function categorySummary(cats: CategoryWithCount[]) {
     productsCategorized: cats.reduce((acc, c) => acc + c.productCount, 0),
   };
 }
+
+// --- Colores, tamaños y combinaciones desde la app ---
+
+/**
+ * Lo que la app manda para reemplazar colores y tamaños (2026-12-13, pedido de
+ * Ale: "la app y la web tienen que ir de la mano"). Mismas reglas que la web:
+ * el candidato final se valida con `productInputSchema`.
+ */
+export type VariantsBody = {
+  colorMode?: unknown;
+  colors?: unknown;
+  colorPrices?: unknown;
+  variants?: unknown;
+  price?: unknown;
+};
+
+/**
+ * Producto guardado + colores/tamaños nuevos → candidato COMPLETO para
+ * `productInputSchema` (el mismo que guarda la web). Todo lo que no es color o
+ * tamaño sale de lo guardado. El costo de insumos de cada tamaño solo lo ve
+ * quien tiene ganancias/ver: si la app no lo manda, se conserva el guardado del
+ * tamaño con el mismo nombre.
+ */
+export function buildVariantsCandidate(
+  product: Product,
+  saved: VariantRow[],
+  body: unknown,
+): unknown {
+  const rec = asRecord(body);
+  if (!rec) return null;
+  const savedByLabel = new Map(
+    saved.map((v) => [v.label.trim().toLowerCase(), v]),
+  );
+  const variants = Array.isArray(rec.variants)
+    ? rec.variants.map((raw) => {
+        const v = asRecord(raw) ?? {};
+        const label = typeof v.label === "string" ? v.label : "";
+        const prev = savedByLabel.get(label.trim().toLowerCase());
+        return {
+          label,
+          price: v.price ?? null,
+          colorGrams: v.colorGrams ?? {},
+          weightGrams: v.weightGrams ?? null,
+          colorPrices: v.colorPrices ?? {},
+          extrasCost:
+            v.extrasCost !== undefined
+              ? v.extrasCost
+              : numOrNull(prev?.extrasCost ?? null),
+        };
+      })
+    : saved.map((v) => ({
+        label: v.label,
+        price: numOrNull(v.priceOverride),
+        colorGrams: v.colorGrams ?? {},
+        weightGrams: numOrNull(v.weightGrams),
+        colorPrices: v.colorPrices ?? {},
+        extrasCost: numOrNull(v.extrasCost),
+      }));
+  return {
+    name: product.name,
+    slug: product.slug,
+    description: product.description ?? null,
+    categoryId: product.categoryId ?? "",
+    // El precio base ("desde $") lo recalcula la app igual que la web.
+    price: rec.price ?? product.price,
+    salePrice: product.salePrice ?? null,
+    material: product.material ?? null,
+    printTimeMinutes: product.printTimeMinutes ?? null,
+    weightGrams: product.weightGrams ?? null,
+    dimensions: product.dimensions ?? null,
+    layerHeight: product.layerHeight ?? null,
+    infillPercent: product.infillPercent ?? null,
+    productionTime: product.productionTime ?? null,
+    extrasCost: numOrNull(product.extrasCost),
+    isFeatured: product.isFeatured,
+    colorMode:
+      rec.colorMode ?? (product.colorMode === "multi" ? "multi" : "single"),
+    colors: rec.colors ?? product.colors ?? [],
+    colorPrices: rec.colorPrices ?? product.colorPrices ?? {},
+    variants,
+  };
+}

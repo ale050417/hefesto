@@ -22,8 +22,8 @@ import 'productos_providers.dart';
 /// cambiaron y el botón "Guardar" está apagado si no hay cambios.
 ///
 /// Las fotos se manejan en la ficha del producto (`ProductGallery`): hace falta
-/// que el producto exista para subirlas. Los colores y los tamaños NO se editan
-/// acá (se cargan desde el panel web). El alta nace como borrador: publicar
+/// que el producto exista para subirlas. Los colores y los tamaños se editan en
+/// su propia pantalla desde la ficha (`AdminProductVariantsScreen`). El alta nace como borrador: publicar
 /// exige fotos.
 ///
 /// Lo que se va cargando se guarda solo en el teléfono (pedido del operador:
