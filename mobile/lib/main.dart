@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/app_frame.dart';
 import 'core/config.dart';
 import 'core/providers.dart';
+import 'core/push/native_push.dart';
 import 'core/theme/app_theme.dart';
 import 'router.dart';
 
@@ -24,6 +25,8 @@ Future<void> main() async {
     url: AppConfig.supabaseUrl,
     publishableKey: AppConfig.supabaseAnonKey,
   );
+  // Avisos push del panel (Firebase). Si no arranca, la app sigue igual.
+  await NativePush.init();
   final prefs = await SharedPreferences.getInstance();
 
   runApp(
@@ -34,11 +37,31 @@ Future<void> main() async {
   );
 }
 
-class HefestoApp extends ConsumerWidget {
+class HefestoApp extends ConsumerStatefulWidget {
   const HefestoApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HefestoApp> createState() => _HefestoAppState();
+}
+
+class _HefestoAppState extends ConsumerState<HefestoApp> {
+  @override
+  void initState() {
+    super.initState();
+    NativePush.attach(ref, ref.read(routerProvider));
+    // Staff logueado → este teléfono recibe los avisos del panel.
+    ref.listenManual(meProvider, (prev, next) {
+      final me = next.value;
+      if (me != null && me.isStaff) {
+        NativePush.register(ref, me.id);
+      } else if (next.hasValue && me == null) {
+        NativePush.unregister();
+      }
+    }, fireImmediately: true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final mode = ref.watch(themeModeProvider);
     // El acento de la tienda: al cambiar, toda la app se vuelve a pintar.
     final accent = ref.watch(accentProvider);

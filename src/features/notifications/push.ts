@@ -1,6 +1,7 @@
 import { createECDH } from "node:crypto";
 import webpush from "web-push";
 import { activeKinds, type AdminNotificationKind } from "./kinds";
+import { FCM_PREFIX, fcmConfigured, sendFcm } from "./fcm";
 import * as repo from "./repository";
 
 /**
@@ -102,7 +103,11 @@ export async function sendAdminPush(params: {
   link?: string | null;
   actorId?: string | null;
 }): Promise<void> {
-  if (!configure()) return;
+  // Web Push (navegadores) y FCM (la app) se configuran por separado: si falta
+  // uno, igual se manda por el otro.
+  const webOk = configure();
+  const fcmOk = fcmConfigured();
+  if (!webOk && !fcmOk) return;
   const targets = pickPushTargets(
     await repo.listStaffPushTargets(),
     params.kind,
@@ -120,6 +125,23 @@ export async function sendAdminPush(params: {
 
   const sendAll = Promise.allSettled(
     targets.map(async (t) => {
+      if (t.endpoint.startsWith(FCM_PREFIX)) {
+        if (!fcmOk) return;
+        const r = await sendFcm(t.endpoint.slice(FCM_PREFIX.length), {
+          title: params.title,
+          body: params.body ?? "",
+          link: params.link ?? "/admin",
+          tag: `${params.kind}:${params.link ?? ""}`,
+        }).catch((error: unknown) => {
+          console.error("[fcm]", error);
+          return "error" as const;
+        });
+        if (r === "gone") {
+          await repo.deletePushSubscription(t.endpoint).catch(() => undefined);
+        }
+        return;
+      }
+      if (!webOk) return;
       try {
         await webpush.sendNotification(
           { endpoint: t.endpoint, keys: { p256dh: t.p256dh, auth: t.auth } },
