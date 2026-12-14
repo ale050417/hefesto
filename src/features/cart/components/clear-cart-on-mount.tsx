@@ -44,8 +44,14 @@ export function ClearCartOnMount() {
       return;
     }
     for (const key of comprados) {
-      const [productId = "", variantId = "", color = ""] = key.split("|");
-      removeItem(productId, variantId || null, color || null);
+      const [productId = "", variantId = "", color = "", patches] =
+        key.split("|");
+      removeItem(
+        productId,
+        variantId || null,
+        color || null,
+        patches ? patches.split(",") : null,
+      );
     }
     // El cupón se consumió en este pedido: no puede quedar aplicado al resto.
     setCoupon(null);

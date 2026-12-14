@@ -92,6 +92,9 @@ export const checkoutLineSchema = z.object({
   // colores hacía imposible comprar (bug real, 2026-08-03). La columna
   // order_items.variant_label es TEXT, así que no había motivo para 60.
   color: z.string().max(300).nullable().optional(),
+  // Chops con parches a elección: DÓNDE va cada parche (frente, izquierda,
+  // derecha, abajo). El precio lo suma el servidor (2026-12-14).
+  patches: z.array(z.string().max(20)).max(4).nullable().optional(),
   quantity: z.number().int().min(1).max(99),
 });
 

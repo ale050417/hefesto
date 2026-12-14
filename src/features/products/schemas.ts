@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { productPatchesSchema } from "./patches";
 
 // Orden disponible en el catálogo.
 export const PRODUCT_SORTS = [
@@ -76,6 +77,8 @@ export const productInputBase = z.object({
     .max(MAX_PRODUCT_COLORS, `Hasta ${MAX_PRODUCT_COLORS} colores por producto`)
     .default([]),
   colorPrices: z.record(z.string(), z.coerce.number()).default({}),
+  // Parches (chops). undefined = no tocar lo guardado; null = sin parches.
+  patches: productPatchesSchema.optional(),
   layerHeight: z
     .preprocess(emptyToNull, z.string().max(60).nullable())
     .optional(),

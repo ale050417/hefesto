@@ -1,3 +1,5 @@
+import type { ProductPatches } from "@/core/db/schema/products";
+
 export type ChooserVariant = {
   id: string;
   label: string;
@@ -25,4 +27,6 @@ export type ChooserProduct = {
   colorPrices: Record<string, number>;
   /** Nombre del color → su hex REAL del catálogo (Filamentos), no un genérico. */
   colorHex: Record<string, string>;
+  /** Parches (chops): null = no maneja parches. */
+  patches?: ProductPatches | null;
 };

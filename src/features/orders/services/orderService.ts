@@ -2,6 +2,11 @@ import crypto from "node:crypto";
 import { AppError, type ErrorCode } from "@/core/errors";
 import { validateCoupon, eligibleSubtotal } from "@/features/discounts/service";
 import type { Coupon } from "@/features/discounts/types";
+import {
+  normalizePatchPlaces,
+  patchesExtra,
+  patchesLabel,
+} from "@/features/products/patches";
 import { colorUnitPrice } from "@/features/products/pricing";
 import type { ProductDetailView } from "@/features/products/types";
 import type { CreateOrderInput } from "../repository";
@@ -183,8 +188,32 @@ export async function createOrder(
         );
       }
     }
+    // Parches (chops): el servidor SUMA el precio de la cantidad elegida.
+    const places = normalizePatchPlaces(line.patches ?? []);
+    if (places == null) {
+      throw new OrderError(
+        "INVALID_PATCHES",
+        `Los parches elegidos para "${product.name}" no son válidos.`,
+      );
+    }
+    if (places.length > 0 && product.patches?.mode !== "choice") {
+      throw new OrderError(
+        "INVALID_PATCHES",
+        `"${product.name}" no lleva parches a elección.`,
+      );
+    }
+    const patchExtra = patchesExtra(product.patches, places);
+    if (patchExtra == null) {
+      throw new OrderError(
+        "INVALID_PATCHES",
+        `Esa cantidad de parches no está disponible para "${product.name}".`,
+      );
+    }
+    unitPrice = round2(unitPrice + patchExtra);
     const lineLabel =
-      [variantLabel, lineColor].filter(Boolean).join(" · ") || null;
+      [variantLabel, lineColor, patchesLabel(product.patches, places)]
+        .filter(Boolean)
+        .join(" · ") || null;
 
     const lineTotal = round2(unitPrice * line.quantity);
     subtotal = round2(subtotal + lineTotal);

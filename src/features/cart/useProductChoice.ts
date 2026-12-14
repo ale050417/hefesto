@@ -1,6 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import {
+  normalizePatchPlaces,
+  patchCountsOffered,
+  patchesExtra,
+} from "@/features/products/patches";
 import { saleUnitPrice } from "@/features/products/pricing";
 import type { ChooserProduct } from "./types";
 
@@ -27,6 +32,23 @@ export function useProductChoice(product: ChooserProduct) {
     !isMulti ? (product.colors[0] ?? null) : null,
   );
   const [qty, setQty] = useState(1);
+  // Parches a elección (chops): dónde va cada uno. Se SUMA su precio.
+  const [patchPlaces, setPatchPlaces] = useState<string[]>([]);
+  const patchCounts = patchCountsOffered(product.patches);
+  const maxPatches = patchCounts.length > 0 ? Math.max(...patchCounts) : 0;
+  const patchExtra = patchesExtra(product.patches, patchPlaces) ?? 0;
+  /** ¿Esa cantidad de parches tiene precio? (si no, no se puede comprar así). */
+  const patchesOk = patchesExtra(product.patches, patchPlaces) != null;
+  function togglePatch(place: string) {
+    setPatchPlaces(
+      (prev) =>
+        normalizePatchPlaces(
+          prev.includes(place)
+            ? prev.filter((p) => p !== place)
+            : [...prev, place],
+        ) ?? prev,
+    );
+  }
 
   const selected = product.variants.find((v) => v.id === variantId) ?? null;
   const basePrice =
@@ -36,13 +58,14 @@ export function useProductChoice(product: ChooserProduct) {
   /** Precio antes de resolver el color (para saber si el color lo cambia). */
   const beforeColor = Math.max(0, selected?.price ?? basePrice);
 
-  const unitPrice = saleUnitPrice({
-    basePrice,
-    colorMode: product.colorMode,
-    productColorPrices: product.colorPrices,
-    variant: selected,
-    color,
-  });
+  const unitPrice =
+    saleUnitPrice({
+      basePrice,
+      colorMode: product.colorMode,
+      productColorPrices: product.colorPrices,
+      variant: selected,
+      color,
+    }) + patchExtra;
 
   /** ¿La variante elegida es una COMBINACIÓN de colores ("Negro + Rojo")? */
   const isCombo = isMulti && selected != null && selected.label.includes(" + ");
@@ -90,6 +113,10 @@ export function useProductChoice(product: ChooserProduct) {
       variantId: selected?.id ?? null,
       variantLabel: selected?.label ?? null,
       color: lineColor,
+      patches:
+        product.patches?.mode === "choice" && patchPlaces.length > 0
+          ? patchPlaces
+          : null,
     };
   }
 
@@ -114,5 +141,11 @@ export function useProductChoice(product: ChooserProduct) {
     hasColorPrice,
     lineColor,
     buildItem,
+    patchPlaces,
+    togglePatch,
+    patchCounts,
+    maxPatches,
+    patchExtra,
+    patchesOk,
   };
 }

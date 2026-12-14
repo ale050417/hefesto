@@ -111,6 +111,7 @@ export async function getProductFormDataAction(id: string): Promise<
     colorMode: product.colorMode === "multi" ? "multi" : "single",
     colors: product.colors ?? [],
     colorPrices: product.colorPrices ?? {},
+    patches: product.patches ?? null,
     layerHeight: product.layerHeight ?? "",
     infillPercent: product.infillPercent?.toString() ?? "",
     productionTime: product.productionTime ?? "",

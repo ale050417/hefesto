@@ -10,6 +10,8 @@ export type CartItem = {
   variantId: string | null;
   variantLabel: string | null;
   color: string | null;
+  /** Chops: dónde va cada parche (el precio lo suma el servidor). */
+  patches?: string[] | null;
   quantity: number;
 };
 
@@ -23,27 +25,38 @@ type CartState = {
     productId: string,
     variantId: string | null,
     color?: string | null,
+    patches?: string[] | null,
   ) => void;
   setQuantity: (
     productId: string,
     variantId: string | null,
     quantity: number,
     color?: string | null,
+    patches?: string[] | null,
   ) => void;
   setCoupon: (coupon: AppliedCoupon | null) => void;
   clear: () => void;
 };
 
+const patchKey = (p: string[] | null | undefined) => (p ?? []).join(",");
+
+/**
+ * ¿Es la misma línea? Los parches (chops) también la distinguen: el mismo chop
+ * con parche adelante y sin parches son dos líneas. `patches` undefined = no
+ * se mira (quien borra por clave vieja, sin parches).
+ */
 function isSameLine(
   item: CartItem,
   productId: string,
   variantId: string | null,
   color: string | null,
+  patches?: string[] | null,
 ): boolean {
   return (
     item.productId === productId &&
     item.variantId === variantId &&
-    (item.color ?? null) === (color ?? null)
+    (item.color ?? null) === (color ?? null) &&
+    (patches === undefined || patchKey(item.patches) === patchKey(patches))
   );
 }
 
@@ -55,12 +68,24 @@ export const useCartStore = create<CartState>()(
       addItem: (item, quantity = 1) =>
         set((state) => {
           const exists = state.items.some((i) =>
-            isSameLine(i, item.productId, item.variantId, item.color),
+            isSameLine(
+              i,
+              item.productId,
+              item.variantId,
+              item.color,
+              item.patches ?? null,
+            ),
           );
           if (exists) {
             return {
               items: state.items.map((i) =>
-                isSameLine(i, item.productId, item.variantId, item.color)
+                isSameLine(
+                  i,
+                  item.productId,
+                  item.variantId,
+                  item.color,
+                  item.patches ?? null,
+                )
                   ? { ...i, quantity: i.quantity + quantity }
                   : i,
               ),
@@ -68,25 +93,25 @@ export const useCartStore = create<CartState>()(
           }
           return { items: [...state.items, { ...item, quantity }] };
         }),
-      removeItem: (productId, variantId, color = null) =>
+      removeItem: (productId, variantId, color = null, patches) =>
         set((state) => ({
           items: state.items.filter(
-            (i) => !isSameLine(i, productId, variantId, color),
+            (i) => !isSameLine(i, productId, variantId, color, patches),
           ),
         })),
       setCoupon: (coupon) => set({ appliedCoupon: coupon }),
-      setQuantity: (productId, variantId, quantity, color = null) =>
+      setQuantity: (productId, variantId, quantity, color = null, patches) =>
         set((state) => {
           if (quantity <= 0) {
             return {
               items: state.items.filter(
-                (i) => !isSameLine(i, productId, variantId, color),
+                (i) => !isSameLine(i, productId, variantId, color, patches),
               ),
             };
           }
           return {
             items: state.items.map((i) =>
-              isSameLine(i, productId, variantId, color)
+              isSameLine(i, productId, variantId, color, patches)
                 ? { ...i, quantity }
                 : i,
             ),

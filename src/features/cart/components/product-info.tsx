@@ -127,6 +127,7 @@ export function ProductInfo({
             <Button
               type="button"
               size="lg"
+              disabled={!choice.patchesOk}
               onClick={() => comprarAhora(buildItem(), qty)}
               className="flex-1"
             >
@@ -136,6 +137,7 @@ export function ProductInfo({
               type="button"
               size="lg"
               variant="secondary"
+              disabled={!choice.patchesOk}
               onClick={() => agregar(buildItem(), qty)}
               className="flex-1"
             >

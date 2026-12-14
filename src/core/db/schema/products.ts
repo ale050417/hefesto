@@ -17,6 +17,11 @@ import { productStatus } from "./enums";
 // Productos a pedido (made-to-order): NO tienen stock.
 // La disponibilidad se controla con `status`; el inventario real es el
 // filamento por color (gramos), que se modela en la Fase 7.
+/** Parches de un producto (chops). */
+export type ProductPatches =
+  | { mode: "included" }
+  | { mode: "choice"; prices: Record<string, number> };
+
 export const products = pgTable(
   "products",
   {
@@ -51,6 +56,8 @@ export const products = pgTable(
       .$type<Record<string, number>>()
       .notNull()
       .default({}),
+    // Parches (chops; 0093). NULL = no maneja parches. Ver features/products/patches.ts.
+    patches: jsonb("patches").$type<ProductPatches | null>(),
     layerHeight: text("layer_height"),
     infillPercent: integer("infill_percent"),
     productionTime: text("production_time"),

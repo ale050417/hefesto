@@ -68,6 +68,7 @@ export async function getProductOptionsAction(
         colors: product.colors,
         colorPrices: product.colorPrices,
         colorHex,
+        patches: product.patches,
       },
     };
   } catch (e) {

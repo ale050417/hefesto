@@ -1,3 +1,4 @@
+import type { ProductPatches } from "@/core/db/schema/products";
 import type {
   categories,
   productImages,
@@ -76,6 +77,8 @@ export type ProductDetailView = ProductView & {
   colorMode: "single" | "multi";
   colors: string[];
   colorPrices: Record<string, number>;
+  /** Parches (chops): null = no maneja parches. */
+  patches: ProductPatches | null;
   layerHeight: string | null;
   infillPercent: number | null;
   productionTime: string | null;

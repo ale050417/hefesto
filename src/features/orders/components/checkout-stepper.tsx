@@ -292,6 +292,7 @@ export function CheckoutStepper({
             slug: i.slug,
             variantId: i.variantId,
             color: i.color,
+            patches: i.patches ?? null,
             quantity: i.quantity,
           })),
           paymentMethod: payment,

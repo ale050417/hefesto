@@ -208,6 +208,7 @@ export async function getProductBySlug(
     colorMode: p.colorMode === "multi" ? "multi" : "single",
     colors: p.colors ?? [],
     colorPrices: p.colorPrices ?? {},
+    patches: p.patches ?? null,
     layerHeight: p.layerHeight,
     infillPercent: p.infillPercent,
     productionTime: p.productionTime,
@@ -324,6 +325,22 @@ function toRow(input: ProductInput) {
     colorMode: input.colorMode,
     colors: input.colors,
     colorPrices: input.colorPrices,
+    ...(input.patches !== undefined
+      ? {
+          patches: input.patches
+            ? input.patches.mode === "choice"
+              ? {
+                  mode: "choice" as const,
+                  prices: Object.fromEntries(
+                    Object.entries(input.patches.prices).filter(
+                      (e): e is [string, number] => e[1] != null,
+                    ),
+                  ),
+                }
+              : { mode: "included" as const }
+            : null,
+        }
+      : {}),
     layerHeight: input.layerHeight ?? null,
     infillPercent: input.infillPercent ?? null,
     productionTime: input.productionTime ?? null,

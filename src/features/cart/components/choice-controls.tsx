@@ -3,6 +3,7 @@
 import { cn } from "@/lib/utils";
 import { formatPrice } from "@/lib/format";
 import { ColorSwatches } from "@/components/shared/color-swatches";
+import { PATCH_PLACES, patchesExtra } from "@/features/products/patches";
 import type { ProductChoice } from "../useProductChoice";
 
 /**
@@ -139,6 +140,56 @@ export function ChoiceControls({
               Los colores con punto dorado tienen otro precio.
             </p>
           ) : null}
+        </div>
+      ) : null}
+
+      {product.patches?.mode === "included" ? (
+        <p className="border-surface-2 bg-surface-1 text-dim rounded-md border p-3 text-sm">
+          Este diseño ya viene con sus parches. Si querés sumar o sacar alguno,
+          consultanos por WhatsApp.
+        </p>
+      ) : null}
+
+      {product.patches?.mode === "choice" && choice.maxPatches > 0 ? (
+        <div>
+          <span className="text-fg text-sm font-medium">
+            Parches{" "}
+            <span className="text-faint font-normal">
+              (elegí dónde, hasta {choice.maxPatches})
+            </span>
+          </span>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {PATCH_PLACES.map((place) => {
+              const on = choice.patchPlaces.includes(place);
+              const full =
+                !on && choice.patchPlaces.length >= choice.maxPatches;
+              return (
+                <button
+                  key={place}
+                  type="button"
+                  aria-pressed={on}
+                  disabled={full}
+                  onClick={() => choice.togglePatch(place)}
+                  className={cn(
+                    "rounded-md border px-3 py-2 text-sm",
+                    on
+                      ? "border-gold bg-gold/15 text-fg"
+                      : "border-surface-3 text-dim",
+                    full && "opacity-50",
+                  )}
+                >
+                  {place}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-faint mt-1.5 text-xs">
+            {choice.patchPlaces.length === 0
+              ? "Sin parches."
+              : choice.patchesOk
+                ? `${choice.patchPlaces.length} ${choice.patchPlaces.length === 1 ? "parche" : "parches"}: +${formatPrice(patchesExtra(product.patches, choice.patchPlaces) ?? 0)}`
+                : `No hacemos ${choice.patchPlaces.length} parches en este diseño. Elegí otra cantidad.`}
+          </p>
         </div>
       ) : null}
 

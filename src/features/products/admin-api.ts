@@ -214,6 +214,7 @@ export function toAppProductDetail(args: {
     colors: p.colors ?? [],
     // Color único = PRECIO exacto por color; multicolor = GRAMOS por color.
     colorPrices: p.colorPrices ?? {},
+    patches: p.patches ?? null,
     variants: variants.map((v) => ({
       label: v.label,
       price: numOrNull(v.priceOverride),
@@ -537,6 +538,7 @@ export type VariantsBody = {
   colorPrices?: unknown;
   variants?: unknown;
   price?: unknown;
+  patches?: unknown;
 };
 
 /**
@@ -602,6 +604,8 @@ export function buildVariantsCandidate(
       rec.colorMode ?? (product.colorMode === "multi" ? "multi" : "single"),
     colors: rec.colors ?? product.colors ?? [],
     colorPrices: rec.colorPrices ?? product.colorPrices ?? {},
+    // Parches: solo si la app los manda (undefined = se conservan).
+    ...(rec.patches !== undefined ? { patches: rec.patches } : {}),
     variants,
   };
 }

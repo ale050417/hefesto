@@ -115,7 +115,11 @@ function OptionsBody({
       <ChoiceControls choice={choice} />
 
       <div className="flex flex-col gap-2 pt-1 sm:flex-row">
-        {isVidriera ? (
+        {!choice.patchesOk ? (
+          <p className="text-dim text-sm">
+            Elegí otra cantidad de parches para seguir.
+          </p>
+        ) : isVidriera ? (
           <ConsultButton
             product={product}
             item={buildItem()}

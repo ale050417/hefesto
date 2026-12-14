@@ -652,6 +652,13 @@
       "when": 1797206400000,
       "tag": "0092_inquiry_chat_video",
       "breakpoints": true
+    },
+    {
+      "idx": 93,
+      "version": "7",
+      "when": 1797292800000,
+      "tag": "0093_product_patches",
+      "breakpoints": true
     }
   ]
 }

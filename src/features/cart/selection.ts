@@ -14,11 +14,14 @@ export type LineaCarrito = {
   productId: string;
   variantId: string | null;
   color: string | null;
+  patches?: string[] | null;
 };
 
 /** Identifica una línea del carrito (mismo criterio que el store). */
 export function lineKey(i: LineaCarrito): string {
-  return `${i.productId}|${i.variantId ?? ""}|${i.color ?? ""}`;
+  // Los parches van al final: las claves viejas (3 partes) siguen valiendo.
+  const base = `${i.productId}|${i.variantId ?? ""}|${i.color ?? ""}`;
+  return i.patches?.length ? `${base}|${i.patches.join(",")}` : base;
 }
 
 /** Clave de sessionStorage con la línea que el cliente quiere comprar sola. */

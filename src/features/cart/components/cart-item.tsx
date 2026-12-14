@@ -27,9 +27,17 @@ export function CartItem({ item }: { item: CartItemType }) {
       </div>
       <div className="min-w-0 flex-1">
         <p className="text-fg line-clamp-2 text-sm">{item.name}</p>
-        {item.variantLabel || item.color ? (
+        {item.variantLabel || item.color || item.patches?.length ? (
           <p className="text-faint text-xs">
-            {[item.variantLabel, item.color].filter(Boolean).join(" · ")}
+            {[
+              item.variantLabel,
+              item.color,
+              item.patches?.length
+                ? `Parches: ${item.patches.join(", ")}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </p>
         ) : null}
         <p className="text-dim mt-1 text-sm">{formatPrice(item.unitPrice)}</p>
@@ -42,6 +50,7 @@ export function CartItem({ item }: { item: CartItemType }) {
                 item.variantId,
                 item.quantity - 1,
                 item.color,
+                item.patches ?? null,
               )
             }
             className="border-surface-3 text-fg h-9 w-9 rounded border sm:h-8 sm:w-8"
@@ -60,6 +69,7 @@ export function CartItem({ item }: { item: CartItemType }) {
                 item.variantId,
                 item.quantity + 1,
                 item.color,
+                item.patches ?? null,
               )
             }
             className="border-surface-3 text-fg h-9 w-9 rounded border sm:h-8 sm:w-8"
@@ -73,7 +83,14 @@ export function CartItem({ item }: { item: CartItemType }) {
         type="button"
         variant="ghost"
         size="sm"
-        onClick={() => removeItem(item.productId, item.variantId, item.color)}
+        onClick={() =>
+          removeItem(
+            item.productId,
+            item.variantId,
+            item.color,
+            item.patches ?? null,
+          )
+        }
       >
         Quitar
       </Button>

@@ -37,6 +37,7 @@ function makeProduct(over: Partial<ProductDetailView> = {}): ProductDetailView {
     printTimeMinutes: null,
     weightGrams: null,
     dimensions: null,
+    patches: null,
     colorMode: "single",
     colors: [],
     colorPrices: {},
@@ -769,5 +770,51 @@ describe("createOrder", () => {
     expect(addr.city).toBe("Puerto Iguazú");
     expect(addr.zone).toBe("San Lucas");
     expect(addr.deliveryType).toBe("local");
+  });
+});
+
+describe("chops con parches", () => {
+  const chop = () =>
+    makeProduct({
+      colors: [],
+      patches: { mode: "choice", prices: { "1": 2000, "2": 3500 } },
+    });
+  const line = (patches: string[] | null) => ({
+    productId: "p1",
+    slug: "dragon",
+    variantId: null,
+    patches,
+    quantity: 1,
+  });
+
+  it("suma el precio de la cantidad de parches y lo dice en la línea", async () => {
+    const { deps, persist } = makeDeps({ dragon: chop() });
+    await createOrder(params({ items: [line(["Abajo", "Frente"])] }), deps);
+    const item = persist.mock.calls[0]![0].items[0]!;
+    expect(item.unitPrice).toBe("4500.00");
+    expect(item.variantLabel).toBe("Parches: Frente, Abajo");
+  });
+
+  it("rechaza una cantidad sin precio y lugares que no existen", async () => {
+    const { deps } = makeDeps({ dragon: chop() });
+    await expect(
+      createOrder(
+        params({ items: [line(["Frente", "Abajo", "Derecha"])] }),
+        deps,
+      ),
+    ).rejects.toMatchObject({ code: "INVALID_PATCHES" });
+    await expect(
+      createOrder(params({ items: [line(["Atrás"])] }), deps),
+    ).rejects.toMatchObject({ code: "INVALID_PATCHES" });
+  });
+
+  it("parches incluidos: precio fijo y aviso en la línea", async () => {
+    const { deps, persist } = makeDeps({
+      dragon: makeProduct({ colors: [], patches: { mode: "included" } }),
+    });
+    await createOrder(params({ items: [line(null)] }), deps);
+    const item = persist.mock.calls[0]![0].items[0]!;
+    expect(item.unitPrice).toBe("1000.00");
+    expect(item.variantLabel).toBe("Con los parches del diseño");
   });
 });

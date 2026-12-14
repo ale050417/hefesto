@@ -128,6 +128,7 @@ export default async function ProductPage({ params }: Params) {
           colors: product.colors,
           colorPrices: product.colorPrices,
           colorHex,
+          patches: product.patches,
           specs,
         }}
       />
