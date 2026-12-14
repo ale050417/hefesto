@@ -17,6 +17,7 @@ import {
 } from "@/features/orders/services/manualSaleService";
 import { formatQuoteMoney } from "@/features/quotes/build-quote";
 import { getQuoteDefaults } from "@/features/quotes/service";
+import type { InquiryExtraItem } from "@/core/db/schema/inquiries";
 import { buildInquiryMessage } from "./message";
 import * as repo from "./repository";
 import { dayKeyAr } from "@/lib/date-ar";
@@ -200,6 +201,24 @@ function quotedOf(row: repo.Inquiry): Quoted {
   };
 }
 
+/** Los números de un producto extra de la cotización. */
+function extraQuoted(
+  row: Pick<repo.Inquiry, "customerName">,
+  it: Omit<InquiryExtraItem, "saleId">,
+): Quoted {
+  return {
+    customerName: row.customerName,
+    title: it.title,
+    quantity: it.quantity,
+    unitPrice: it.unitPrice,
+    unitCost: it.unitCost,
+    filamentId: it.filamentId,
+    material: it.material,
+    grams: it.grams,
+    printMinutes: it.printMinutes,
+  };
+}
+
 /** Borra el pedido de una cotización SOLO si sigue sin cobrarse. */
 async function dropPendingSale(saleId: string | null): Promise<void> {
   if (!saleId) return;
@@ -251,7 +270,37 @@ export async function answerInquiry(
     "transfer",
     actor,
   );
+  // Los otros productos: un pedido pendiente cada uno. Si alguno falla no
+  // queda nada a medias.
+  const extraItems: InquiryExtraItem[] = [];
+  try {
+    for (const e of input.extraItems) {
+      const item = {
+        title: e.title,
+        quantity: e.quantity,
+        unitPrice: e.unitPrice,
+        unitCost: e.unitCost,
+        filamentId: e.filamentId,
+        material: e.material,
+        grams: e.grams ?? 0,
+        printMinutes: e.printMinutes ?? 0,
+      };
+      const extraSale = await createInquirySale(
+        extraQuoted(before, item),
+        "pending_payment",
+        "transfer",
+        actor,
+      );
+      extraItems.push({ ...item, saleId: extraSale.id });
+    }
+  } catch (error) {
+    for (const sid of [sale.id, ...extraItems.map((e) => e.saleId)]) {
+      if (sid) await deleteManualSale(sid).catch(() => undefined);
+    }
+    throw error;
+  }
   const saved = await repo.saveInquiryAnswer(id, {
+    extraItems,
     unitPrice: input.unitPrice,
     unitCost: input.unitCost,
     estFilamentId: input.filamentId,
@@ -269,7 +318,9 @@ export async function answerInquiry(
     answeredByName: actor.name,
   });
   if (!saved) {
-    await deleteManualSale(sale.id).catch(() => undefined);
+    for (const sid of [sale.id, ...extraItems.map((e) => e.saleId)]) {
+      if (sid) await deleteManualSale(sid).catch(() => undefined);
+    }
     throw new ValidationError("La consulta cambió. Actualizá la página.");
   }
   const row = (await repo.setInquirySale(id, sale.id)) ?? saved;
@@ -277,6 +328,11 @@ export async function answerInquiry(
   if (before.saleId && before.saleId !== sale.id) {
     await dropPendingSale(before.saleId).catch((error) =>
       console.error("[consultas] no se pudo quitar el pedido anterior:", error),
+    );
+  }
+  for (const e of before.extraItems ?? []) {
+    await dropPendingSale(e.saleId).catch((error) =>
+      console.error("[consultas] no se pudo quitar un pedido anterior:", error),
     );
   }
   await recordAudit({
@@ -350,6 +406,28 @@ async function confirmInquiry(
       );
       row = (await repo.setInquirySale(id, sale.id)) ?? claimed;
     }
+    // Los otros productos de la cotización pasan a confirmados igual.
+    const confirmedExtras: InquiryExtraItem[] = [];
+    for (const e of before.extraItems ?? []) {
+      if (e.saleId) {
+        await repo.setSalePaymentMethod(e.saleId, paymentMethod);
+        await updateManualSaleStatus(e.saleId, "confirmed");
+        confirmedExtras.push(e);
+      } else {
+        const s2 = await createInquirySale(
+          extraQuoted(before, e),
+          "confirmed",
+          paymentMethod,
+          actor,
+        );
+        confirmedExtras.push({ ...e, saleId: s2.id });
+      }
+    }
+    if (
+      confirmedExtras.some((e, i) => e.saleId !== before.extraItems[i]?.saleId)
+    ) {
+      row = (await repo.setInquiryExtraItems(id, confirmedExtras)) ?? row;
+    }
   } catch (error) {
     await repo.setInquiryStatus(id, "answered");
     throw error;
@@ -403,6 +481,36 @@ export async function changeInquiryStatus(
       "cancelled",
       "La consulta no se hizo",
     );
+  }
+  if (next === "cancelled") {
+    for (const e of before.extraItems ?? []) {
+      if (e.saleId) {
+        await updateManualSaleStatus(
+          e.saleId,
+          "cancelled",
+          "La consulta no se hizo",
+        );
+      }
+    }
+  }
+  if (next === "answered" && (before.extraItems ?? []).length > 0) {
+    const fresh: InquiryExtraItem[] = [];
+    for (const e of before.extraItems) {
+      const sale = e.saleId ? await getManualSale(e.saleId) : null;
+      if (sale && sale.status !== "cancelled") {
+        fresh.push(e);
+        continue;
+      }
+      if (sale) await deleteManualSaleIfStatus(sale.id, ["cancelled"]);
+      const s2 = await createInquirySale(
+        extraQuoted(before, e),
+        "pending_payment",
+        "transfer",
+        actor,
+      );
+      fresh.push({ ...e, saleId: s2.id });
+    }
+    await repo.setInquiryExtraItems(id, fresh);
   }
   if (before.saleId && next === "answered") {
     const sale = await getManualSale(before.saleId);
@@ -484,6 +592,9 @@ export async function deleteInquiry(
   // ya confirmado NO se toca: es una venta real.
   if (row.status !== "confirmed") {
     await dropPendingSale(row.saleId).catch(() => undefined);
+    for (const e of row.extraItems ?? []) {
+      await dropPendingSale(e.saleId).catch(() => undefined);
+    }
   }
   const chatImages = await repo.listInquiryChatImages(id).catch(() => []);
   await repo.deleteInquiryRow(id);

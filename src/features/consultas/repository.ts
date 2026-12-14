@@ -6,6 +6,7 @@ import {
   inquiryReads,
   manualSales,
 } from "@/core/db/schema";
+import type { InquiryExtraItem } from "@/core/db/schema/inquiries";
 import type { InquiryStatus } from "./schemas";
 
 export type Inquiry = typeof inquiries.$inferSelect;
@@ -90,6 +91,7 @@ export async function saveInquiryAnswer(
     message: string;
     answeredBy: string | null;
     answeredByName: string | null;
+    extraItems: InquiryExtraItem[];
   },
 ): Promise<Inquiry | null> {
   const [row] = await db
@@ -165,6 +167,19 @@ export async function setInquirySale(
   const [row] = await db
     .update(inquiries)
     .set({ saleId, updatedAt: new Date() })
+    .where(eq(inquiries.id, id))
+    .returning();
+  return row ?? null;
+}
+
+/** Guarda los otros productos de la cotización (con sus pedidos). */
+export async function setInquiryExtraItems(
+  id: string,
+  extraItems: InquiryExtraItem[],
+): Promise<Inquiry | null> {
+  const [row] = await db
+    .update(inquiries)
+    .set({ extraItems, updatedAt: new Date() })
     .where(eq(inquiries.id, id))
     .returning();
   return row ?? null;

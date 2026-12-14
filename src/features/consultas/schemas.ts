@@ -115,6 +115,45 @@ export const inquiryCreateSchema = z.object({
 });
 export type InquiryCreateInput = z.infer<typeof inquiryCreateSchema>;
 
+/** Otro producto de la misma cotización (arreglo de Agustín, 2026-12-12). */
+export const inquiryExtraItemSchema = z
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1, "Poné qué es el otro producto.")
+      .max(160, "Máximo 160 caracteres."),
+    quantity: z.coerce
+      .number()
+      .int("La cantidad debe ser un número entero.")
+      .min(1, "La cantidad mínima es 1.")
+      .max(9999)
+      .default(1),
+    unitPrice: z.coerce
+      .number("Poné el precio del otro producto.")
+      .positive("Poné el precio del otro producto."),
+    unitCost: optMoney,
+    filamentId: z.preprocess(
+      (v) => (v === "" || v == null ? null : v),
+      z.uuid().nullable(),
+    ),
+    material: optText(60),
+    grams: optAmount,
+    printMinutes: optAmount,
+  })
+  .refine(
+    (v) =>
+      v.unitCost != null ||
+      ((v.filamentId != null || v.material != null) &&
+        ((v.grams ?? 0) > 0 || (v.printMinutes ?? 0) > 0)),
+    {
+      path: ["calc"],
+      message:
+        "A cada producto calculale el precio con la calculadora (o elegilo de los cargados).",
+    },
+  );
+export type InquiryExtraItemInput = z.infer<typeof inquiryExtraItemSchema>;
+
 /** Lo que responde el operador. */
 export const inquiryAnswerSchema = z
   .object({
@@ -145,6 +184,11 @@ export const inquiryAnswerSchema = z
     note: optText(1000),
     /** Mensaje final. Vacío = se arma solo con los datos de arriba. */
     message: optText(6000),
+    /** Otros productos de la misma cotización. */
+    extraItems: z
+      .array(inquiryExtraItemSchema)
+      .max(20, "Hasta 20 productos por cotización.")
+      .default([]),
   })
   .refine(
     (v) =>

@@ -19,6 +19,13 @@ import {
   type InquiryProductOption,
 } from "../product-prefill";
 import type { InquiryView } from "../view";
+import {
+  ExtraItems,
+  extraRowsForMessage,
+  extraRowsFrom,
+  extraRowsPayload,
+  type ExtraRow,
+} from "./extra-items";
 import { ProductPicker } from "./product-picker";
 
 const numOrNull = (s: string) => {
@@ -90,6 +97,10 @@ export function AnswerForm({
   const [note, setNote] = useState(inquiry.answerNote ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  // Otros productos de la misma cotización (arreglo de Agustín, 2026-12-12).
+  const [extras, setExtras] = useState<ExtraRow[]>(() =>
+    extraRowsFrom(inquiry.extraItems ?? []),
+  );
 
   const typed = numOrNull(priceText);
   const unitPrice =
@@ -150,6 +161,7 @@ export function AnswerForm({
       colors,
       deliveryTime,
       note,
+      extraItems: extraRowsForMessage(extras),
     },
     defaults,
   );
@@ -183,6 +195,7 @@ export function AnswerForm({
             note,
             // Sin retoque a mano va vacío: el servidor arma el mismo texto.
             message: custom,
+            extraItems: extraRowsPayload(extras),
           }),
         { label: "Guardando…", silent: true },
       );
@@ -290,6 +303,14 @@ export function AnswerForm({
           </p>
         )}
       </div>
+
+      <ExtraItems
+        rows={extras}
+        onChange={setExtras}
+        products={products}
+        estimator={estimator}
+        errors={errors}
+      />
 
       <div className="grid-2">
         <div className="field">

@@ -254,7 +254,9 @@ export function InquiryList({
                       <div className="text-dim text-xs">
                         <b className="text-fg">
                           {r.unitPrice != null
-                            ? `${formatQuoteMoney(r.unitPrice)}${r.quantity > 1 ? ` c/u · total ${formatQuoteMoney(r.unitPrice * r.quantity)}` : ""}`
+                            ? (r.extraItems ?? []).length > 0
+                              ? `${1 + r.extraItems.length} productos · total ${formatQuoteMoney(quoteTotal(r))}`
+                              : `${formatQuoteMoney(r.unitPrice)}${r.quantity > 1 ? ` c/u · total ${formatQuoteMoney(r.unitPrice * r.quantity)}` : ""}`
                             : "Cotización"}
                         </b>
                         {r.answeredBy ? ` · cotizó ${r.answeredBy}` : ""}
@@ -543,6 +545,14 @@ export function InquiryList({
  * El cliente señó: se elige cómo pagó y el pedido de la cotización pasa de
  * "pendiente de pago" a confirmado (entra a la cola de impresión).
  */
+/** Total de la cotización: el producto principal más los otros. */
+function quoteTotal(i: InquiryView): number {
+  return (
+    (i.unitPrice ?? 0) * i.quantity +
+    (i.extraItems ?? []).reduce((s, e) => s + e.unitPrice * e.quantity, 0)
+  );
+}
+
 function ConfirmSale({
   inquiry,
   onDone,
@@ -552,7 +562,7 @@ function ConfirmSale({
 }) {
   const [method, setMethod] = useState<InquiryPaymentMethod>("transfer");
   const [busy, setBusy] = useState(false);
-  const total = (inquiry.unitPrice ?? 0) * inquiry.quantity;
+  const total = quoteTotal(inquiry);
 
   async function confirm() {
     if (busy) return;

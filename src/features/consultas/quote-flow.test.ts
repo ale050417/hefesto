@@ -34,6 +34,7 @@ vi.mock("./repository", () => ({
   saveInquiryAnswer: vi.fn(),
   claimInquiryConfirmation: vi.fn(),
   setInquirySale: vi.fn(),
+  setInquiryExtraItems: vi.fn(async () => null),
   setInquiryStatus: vi.fn(),
   setSalePaymentMethod: vi.fn(),
   listInquiryChatImages: vi.fn(async () => []),
@@ -101,6 +102,7 @@ const answer: InquiryAnswerInput = {
   deliveryTime: "5 días",
   note: null,
   message: null,
+  extraItems: [],
 };
 
 const mocked = <T extends (...args: never[]) => unknown>(fn: T) =>
@@ -336,5 +338,89 @@ describe("chatPreview · texto del aviso de un mensaje", () => {
     const long = chatPreview("a".repeat(200), false);
     expect(long.length).toBe(90);
     expect(long.endsWith("…")).toBe(true);
+  });
+});
+
+describe("varios productos en una cotización (arreglo de Agustín)", () => {
+  const chop = {
+    title: "Chop Pokémon",
+    quantity: 2,
+    unitPrice: 9000,
+    unitCost: null,
+    filamentId: null,
+    material: "PLA",
+    grams: 120,
+    printMinutes: 300,
+  };
+
+  it("crea un pedido por producto y los guarda con su pedido", async () => {
+    mocked(repo.findInquiryById).mockResolvedValue(pending as never);
+    mocked(registerManualSale)
+      .mockResolvedValueOnce({ id: "v1" } as never)
+      .mockResolvedValueOnce({ id: "v2" } as never);
+    mocked(repo.saveInquiryAnswer).mockResolvedValue(quoted as never);
+    mocked(repo.setInquirySale).mockResolvedValue(quoted as never);
+
+    await answerInquiry("c1", { ...answer, extraItems: [chop] }, operador);
+
+    const second = mocked(registerManualSale).mock.calls[1]![0];
+    expect(second.input).toMatchObject({
+      detail: "Chop Pokémon",
+      quantity: 2,
+      total: 18000,
+      status: "pending_payment",
+    });
+    const saved = mocked(repo.saveInquiryAnswer).mock.calls[0]![1];
+    expect(saved.extraItems).toEqual([{ ...chop, saleId: "v2" }]);
+  });
+
+  it("si falla un producto extra, borra los pedidos ya creados", async () => {
+    mocked(repo.findInquiryById).mockResolvedValue(pending as never);
+    mocked(registerManualSale)
+      .mockResolvedValueOnce({ id: "v1" } as never)
+      .mockRejectedValueOnce(new Error("boom"));
+
+    await expect(
+      answerInquiry("c1", { ...answer, extraItems: [chop] }, operador),
+    ).rejects.toThrow("boom");
+    expect(deleteManualSale).toHaveBeenCalledWith("v1");
+    expect(repo.saveInquiryAnswer).not.toHaveBeenCalled();
+  });
+
+  it("al confirmar, confirma también los pedidos de los otros productos", async () => {
+    const withExtra = {
+      ...quoted,
+      extraItems: [{ ...chop, saleId: "v2" }],
+    };
+    mocked(repo.findInquiryById).mockResolvedValue(withExtra as never);
+    mocked(repo.claimInquiryConfirmation).mockResolvedValue({
+      ...withExtra,
+      status: "confirmed",
+    } as never);
+
+    await changeInquiryStatus("c1", "confirmed", vendedora, "cash");
+
+    expect(updateManualSaleStatus).toHaveBeenCalledWith("v1", "confirmed");
+    expect(updateManualSaleStatus).toHaveBeenCalledWith("v2", "confirmed");
+    expect(repo.setSalePaymentMethod).toHaveBeenCalledWith("v2", "cash");
+  });
+
+  it("si no se hizo, cancela también los otros pedidos", async () => {
+    mocked(repo.findInquiryById).mockResolvedValue({
+      ...quoted,
+      extraItems: [{ ...chop, saleId: "v2" }],
+    } as never);
+    mocked(repo.setInquiryStatus).mockResolvedValue({
+      ...quoted,
+      status: "cancelled",
+    } as never);
+
+    await changeInquiryStatus("c1", "cancelled", vendedora);
+
+    expect(updateManualSaleStatus).toHaveBeenCalledWith(
+      "v2",
+      "cancelled",
+      "La consulta no se hizo",
+    );
   });
 });

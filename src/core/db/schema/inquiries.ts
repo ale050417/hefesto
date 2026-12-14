@@ -19,6 +19,20 @@ import { profiles } from "./profiles";
 // acepta, atención al cliente la marca confirmada.
 // Los nombres (`createdByName`, `answeredByName`) son snapshots: la consulta
 // se sigue entendiendo aunque la cuenta se borre.
+/** Un producto más de la cotización (por UNIDAD, como el principal). */
+export type InquiryExtraItem = {
+  title: string;
+  quantity: number;
+  unitPrice: number;
+  unitCost: number | null;
+  filamentId: string | null;
+  material: string | null;
+  grams: number;
+  printMinutes: number;
+  /** Pedido de este producto (pendiente de pago hasta que el cliente seña). */
+  saleId: string | null;
+};
+
 export const inquiries = pgTable(
   "inquiries",
   {
@@ -63,6 +77,12 @@ export const inquiries = pgTable(
     answeredByName: text("answered_by_name"),
     answeredAt: timestamp("answered_at", { withTimezone: true }),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    // Otros productos de la misma cotización (arreglo de Agustín, 2026-12-12),
+    // cada uno con su pedido. El principal sigue en las columnas de arriba.
+    extraItems: jsonb("extra_items")
+      .$type<InquiryExtraItem[]>()
+      .notNull()
+      .default([]),
     // Venta que se creó sola al confirmar.
     saleId: uuid("sale_id").references(() => manualSales.id, {
       onDelete: "set null",

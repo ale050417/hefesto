@@ -1,3 +1,4 @@
+import type { InquiryExtraItem } from "@/core/db/schema/inquiries";
 import type { Inquiry } from "./repository";
 import type { InquiryStatus } from "./schemas";
 
@@ -35,6 +36,8 @@ export type InquiryView = {
   confirmedAt: string | null;
   /** Pedido de la cotización (pendiente de pago hasta que el cliente seña). */
   saleId: string | null;
+  /** Otros productos de la misma cotización, cada uno con su pedido. */
+  extraItems: InquiryExtraItem[];
   /** Chat de la consulta: mensajes en total y sin leer por quien mira. */
   chatMessages: number;
   chatUnread: number;
@@ -77,6 +80,7 @@ export function toInquiryView(
     answeredAt: row.answeredAt?.toISOString() ?? null,
     confirmedAt: row.confirmedAt?.toISOString() ?? null,
     saleId: row.saleId,
+    extraItems: row.extraItems ?? [],
     chatMessages: chat.messages,
     chatUnread: chat.unread,
   };

@@ -52,3 +52,20 @@ describe("buildInquiryMessage", () => {
     expect(text).toContain("Incluye argolla.");
   });
 });
+
+describe("mensaje con varios productos", () => {
+  it("un renglón por producto y el total de todo", () => {
+    const text = buildInquiryMessage(
+      {
+        title: "Chop",
+        quantity: 1,
+        unitPrice: 10000,
+        extraItems: [{ title: "Pokémon", quantity: 3, unitPrice: 2000 }],
+      },
+      DEFAULT_QUOTE_DEFAULTS,
+    );
+    expect(text).toContain("PRODUCTO : Chop + Pokémon (x3)");
+    expect(text).toContain("* Pokémon (x3): $");
+    expect(text).toMatch(/Total: \$\s?16\.000/);
+  });
+});

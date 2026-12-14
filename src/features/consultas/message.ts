@@ -22,6 +22,8 @@ export type InquiryMessageInput = {
   colors?: string | null;
   deliveryTime?: string | null;
   note?: string | null;
+  /** Otros productos de la misma cotización. */
+  extraItems?: Array<{ title: string; quantity: number; unitPrice: number }>;
 };
 
 export function buildInquiryMessage(
@@ -29,7 +31,46 @@ export function buildInquiryMessage(
   defaults: QuoteDefaults,
 ): string {
   const qty = Math.max(1, Math.round(input.quantity));
+  const extras = input.extraItems ?? [];
   const prices: QuotePrice[] = [];
+  if (extras.length > 0) {
+    // Varios productos: un renglón de precio por producto y el total de todo.
+    const label = (t: string, q: number) => (q > 1 ? `${t} (x${q})` : t);
+    const all = [
+      { title: input.title, quantity: qty, unitPrice: input.unitPrice },
+      ...extras.map((e) => ({
+        ...e,
+        quantity: Math.max(1, Math.round(e.quantity)),
+      })),
+    ];
+    for (const it of all) {
+      prices.push({
+        label: label(it.title, it.quantity),
+        amount: it.unitPrice,
+        ...(it.quantity > 1 ? { suffix: "c/u" } : {}),
+      });
+    }
+    const extraText: string[] = [];
+    const delivery = (input.deliveryTime ?? "").trim();
+    if (delivery) extraText.push(`⏱ DEMORA ESTIMADA: ${delivery}`);
+    const note = (input.note ?? "").trim();
+    if (note) extraText.push(note);
+    return buildQuoteText(
+      {
+        product: all.map((it) => label(it.title, it.quantity)).join(" + "),
+        dimensions: dimensionLines(input.dimensions),
+        prices,
+        colors: parseColorList(input.colors),
+        quantity: 1,
+        total: all.reduce((s, it) => s + it.unitPrice * it.quantity, 0),
+        depositPct: defaults.depositPct,
+        depositText: defaults.depositText,
+        notes: defaults.notes,
+        extra: extraText.join("\n\n"),
+      },
+      defaults,
+    );
+  }
   if (qty > 1) {
     prices.push({
       label: "Precio (Por unidad)",
