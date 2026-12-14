@@ -36,6 +36,8 @@ const nextConfig: NextConfig = {
   // incluirlas en el trazado de la función, si no en Vercel no existen.
   outputFileTracingIncludes: {
     "/comprobante/**": ["./public/fonts/*.ttf"],
+    // El mismo PDF para la app (2026-12-13).
+    "/api/v1/admin/comprobante/**": ["./public/fonts/*.ttf"],
   },
   // Subir imágenes (logo/hero/banner/productos) por Server Actions: el límite
   // por defecto es 1 MB. Lo subimos a 8 MB (igual al tope que valida el server).

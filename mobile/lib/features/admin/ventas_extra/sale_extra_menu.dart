@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
-import '../../../core/config.dart';
 import '../../../core/providers.dart';
+import '../../../core/share/share_pdf.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../admin_models.dart';
@@ -16,7 +16,7 @@ enum _SaleAction { edit, receipt, delete }
 
 /// Menú "⋮" del detalle de una venta:
 ///  - Editar (solo ventas de mostrador, con permiso `pedidos/editar`);
-///  - Comprobante (abre el de la web, que pide iniciar sesión);
+///  - Comprobante (baja el PDF y abre la hoja de compartir);
 ///  - Eliminar (solo administradores, con confirmación).
 class SaleExtraMenu extends ConsumerWidget {
   const SaleExtraMenu({super.key, required this.d});
@@ -61,13 +61,42 @@ class SaleExtraMenu extends ConsumerWidget {
     switch (a) {
       case _SaleAction.edit:
         await Navigator.of(context).push(
-          MaterialPageRoute<bool>(builder: (_) => ManualSaleEditScreen(saleId: d.id)),
+          MaterialPageRoute<bool>(
+            builder: (_) => ManualSaleEditScreen(saleId: d.id),
+          ),
         );
       case _SaleAction.receipt:
-        // El comprobante de la web vive detrás de la sesión web: si no está
-        // iniciada, pide el ingreso y vuelve al comprobante.
+        // El mismo PDF que "Descargar PDF" de la web, con la sesión de la app.
         final kind = d.isManual ? 'venta' : 'pedido';
-        await openUrl('${AppConfig.siteUrl}/comprobante/$kind/${d.id}');
+        final messenger = ScaffoldMessenger.of(context);
+        final box = context.findRenderObject() as RenderBox?;
+        final origin = box == null
+            ? null
+            : box.localToGlobal(Offset.zero) & box.size;
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Preparando el comprobante…')),
+        );
+        try {
+          final bytes = await ref
+              .read(apiClientProvider)
+              .getBytes('/admin/comprobante/$kind/${d.id}');
+          messenger.hideCurrentSnackBar();
+          await sharePdf(bytes, name: 'Comprobante ${d.title}', origin: origin);
+        } on ApiException catch (e) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(e.message)));
+        } catch (_) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              const SnackBar(
+                content: Text(
+                  'No pudimos preparar el comprobante. Probá de nuevo.',
+                ),
+              ),
+            );
+        }
       case _SaleAction.delete:
         final messenger = ScaffoldMessenger.of(context);
         final navigator = Navigator.of(context);
@@ -84,9 +113,13 @@ class SaleExtraMenu extends ConsumerWidget {
         navigator.pop();
         messenger
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(
-            content: Text(d.isManual ? 'Venta eliminada' : 'Pedido ${d.title} eliminado'),
-          ));
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                d.isManual ? 'Venta eliminada' : 'Pedido ${d.title} eliminado',
+              ),
+            ),
+          );
     }
   }
 }
@@ -104,7 +137,10 @@ class _MenuRow extends StatelessWidget {
       children: [
         Icon(icon, size: 20, color: color ?? context.hc.textDim),
         const SizedBox(width: 12),
-        Text(label, style: TextStyle(color: c, fontWeight: FontWeight.w600)),
+        Text(
+          label,
+          style: TextStyle(color: c, fontWeight: FontWeight.w600),
+        ),
       ],
     );
   }
@@ -141,7 +177,8 @@ class _DeleteSaleDialogState extends ConsumerState<DeleteSaleDialog> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted) setState(() => _error = 'No pudimos eliminarla. Probá de nuevo.');
+      if (mounted)
+        setState(() => _error = 'No pudimos eliminarla. Probá de nuevo.');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -153,7 +190,11 @@ class _DeleteSaleDialogState extends ConsumerState<DeleteSaleDialog> {
     final d = widget.d;
     final who = d.customerName == null ? '' : ' de ${d.customerName}';
     return AlertDialog(
-      title: Text(d.isManual ? '¿Eliminar la venta$who?' : '¿Eliminar el pedido ${d.title}?'),
+      title: Text(
+        d.isManual
+            ? '¿Eliminar la venta$who?'
+            : '¿Eliminar el pedido ${d.title}?',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -162,9 +203,9 @@ class _DeleteSaleDialogState extends ConsumerState<DeleteSaleDialog> {
             Text(
               d.isManual
                   ? 'Se elimina para siempre y deja de sumar a facturación, ganancias y reportes. '
-                      'Si había descontado filamento, se repone al stock.'
+                        'Si había descontado filamento, se repone al stock.'
                   : 'Se elimina para siempre, en cualquier estado que esté. Deja de sumar a facturación, '
-                      'ganancias y reportes, se repone el filamento descontado y se revierten los puntos y el cupón usados.',
+                        'ganancias y reportes, se repone el filamento descontado y se revierten los puntos y el cupón usados.',
               style: TextStyle(color: c.textDim, height: 1.4),
             ),
             const SizedBox(height: 10),
@@ -185,7 +226,10 @@ class _DeleteSaleDialogState extends ConsumerState<DeleteSaleDialog> {
           child: const Text('Cancelar'),
         ),
         FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: Brand.danger, foregroundColor: Colors.white),
+          style: FilledButton.styleFrom(
+            backgroundColor: Brand.danger,
+            foregroundColor: Colors.white,
+          ),
           onPressed: _busy ? null : _delete,
           child: _busy
               ? const SizedBox(
