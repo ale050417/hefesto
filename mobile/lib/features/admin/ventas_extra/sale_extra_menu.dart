@@ -177,8 +177,9 @@ class _DeleteSaleDialogState extends ConsumerState<DeleteSaleDialog> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = 'No pudimos eliminarla. Probá de nuevo.');
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

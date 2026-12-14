@@ -10,6 +10,7 @@ import '../../../core/widgets/modals.dart';
 import '../../../core/widgets/photo_picker.dart';
 import 'catalogo_ui.dart';
 import 'productos_actions.dart';
+import 'producto_ai_photo_screen.dart';
 import 'productos_models.dart';
 import 'productos_providers.dart';
 
@@ -406,6 +407,16 @@ class _ProductGalleryState extends ConsumerState<ProductGallery> {
             icon: const Icon(Icons.photo_camera_outlined, size: 18),
             label: const Text('Sacar foto'),
           ),
+          if (ref.watch(meProvider).value?.can('productos', 'crear') ?? false)
+            OutlinedButton.icon(
+              onPressed: canAdd
+                  ? () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => AdminProductAiPhotoScreen(product: _p)),
+                      )
+                  : null,
+              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+              label: const Text('Foto con IA'),
+            ),
         ],
       ),
       const SizedBox(height: 6),
