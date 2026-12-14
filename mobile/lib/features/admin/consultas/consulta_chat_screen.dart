@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/api_client.dart';
 import '../../../core/audio/voice.dart';
 import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
@@ -11,6 +12,7 @@ import '../../../core/widgets/common.dart';
 import '../../../core/widgets/file_attach.dart';
 import '../../../core/widgets/modals.dart';
 import '../../../core/widgets/photo_gallery.dart';
+import '../../../core/video/chat_video.dart';
 import '../../../core/widgets/photo_picker.dart';
 import '../admin_widgets.dart';
 import '../filamentos/shared_widgets.dart';
@@ -179,6 +181,67 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
       }
     }
     return best;
+  }
+
+  /// Avance de la subida del video (null = no se está subiendo).
+  double? _videoProgress;
+
+  /// Video corto (hasta 30 s; sugerencia de Agustín, 2026-12-12): se elige,
+  /// se sube directo al almacenamiento y sale como mensaje.
+  Future<void> _pickVideo() async {
+    if (_videoProgress != null) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final camera = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.videocam_outlined),
+              title: const Text('Grabar un video (hasta 30 s)'),
+              onTap: () => Navigator.of(ctx).pop(true),
+            ),
+            ListTile(
+              leading: const Icon(Icons.video_library_outlined),
+              title: const Text('Elegir de la galería'),
+              onTap: () => Navigator.of(ctx).pop(false),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (camera == null || !mounted) return;
+    final picked = await pickChatVideo(camera: camera);
+    if (!mounted) return;
+    if (picked.error != null) {
+      showToast(context, picked.error!);
+      return;
+    }
+    final video = picked.video;
+    if (video == null) return;
+    final text = _text.text.trim();
+    setState(() => _videoProgress = 0);
+    try {
+      final sent = await ref.read(consultasApiProvider).sendVideo(
+            _id,
+            video,
+            body: text,
+            onProgress: (p) {
+              if (mounted) setState(() => _videoProgress = p);
+            },
+          );
+      if (!mounted) return;
+      _chat.addSent(sent);
+      if (text.isNotEmpty) _text.clear();
+    } on ApiException catch (e) {
+      if (mounted) showToast(context, e.message);
+    } catch (_) {
+      if (mounted) showToast(context, 'No se pudo mandar el video. Probá de nuevo.');
+    } finally {
+      if (mounted) setState(() => _videoProgress = null);
+    }
   }
 
   Future<void> _pickPhoto() async {
@@ -379,6 +442,8 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
               maxLength: chat.maxLength,
               photo: _photo,
               onPickPhoto: _pickPhoto,
+              onPickVideo: _videoProgress == null ? _pickVideo : null,
+              videoProgress: _videoProgress,
               onRemovePhoto: () => setState(() => _photo = null),
               audio: _audio,
               onRemoveAudio: _removeAudio,
@@ -436,7 +501,11 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
                   child: SizedBox.square(dimension: _photoSize, child: NetImage(m.image!, radius: 10)),
                 ),
               ),
-        audio: m.audio == null ? null : VoiceClip(key: ValueKey('voice-${m.id}'), source: m.audio!),
+        audio: m.video != null
+            ? ChatVideoTile(key: ValueKey('video-${m.id}'), url: m.video!, size: _photoSize)
+            : m.audio == null
+                ? null
+                : VoiceClip(key: ValueKey('voice-${m.id}'), source: m.audio!),
         footer: Text(
           at == null ? '' : chatTime(at),
           style: TextStyle(fontSize: 10.5, color: context.hc.textFaint),
@@ -735,6 +804,8 @@ class _InputBar extends StatelessWidget {
     required this.maxLength,
     required this.photo,
     required this.onPickPhoto,
+    this.onPickVideo,
+    this.videoProgress,
     required this.onRemovePhoto,
     required this.audio,
     required this.onRemoveAudio,
@@ -749,6 +820,12 @@ class _InputBar extends StatelessWidget {
   final int maxLength;
   final PickedPhoto? photo;
   final VoidCallback onPickPhoto;
+
+  /// Mandar un video corto (null mientras se sube uno).
+  final VoidCallback? onPickVideo;
+
+  /// Avance de la subida del video (0 a 1), o null.
+  final double? videoProgress;
   final VoidCallback onRemovePhoto;
 
   /// Audio grabado, listo para mandar.
@@ -850,6 +927,17 @@ class _InputBar extends StatelessWidget {
                 tooltip: 'Mandar una foto',
                 icon: const Icon(Icons.photo_camera_outlined),
                 onPressed: onPickPhoto,
+              ),
+              IconButton(
+                tooltip: 'Mandar un video (hasta 30 s)',
+                icon: videoProgress != null
+                    ? SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2.5, value: videoProgress! > 0 ? videoProgress : null),
+                      )
+                    : const Icon(Icons.videocam_outlined),
+                onPressed: onPickVideo,
+                visualDensity: VisualDensity.compact,
               ),
               IconButton(
                 tooltip: 'Grabar un audio',

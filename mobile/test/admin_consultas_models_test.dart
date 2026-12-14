@@ -386,6 +386,7 @@ void main() {
         'deliveryTime': '5 días',
         'note': null,
         'message': null,
+        'extraItems': <Object?>[],
       });
     });
 

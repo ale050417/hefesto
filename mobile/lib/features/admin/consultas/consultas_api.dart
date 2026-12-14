@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/audio/voice.dart';
+import '../../../core/video/chat_video.dart';
 import '../../../core/providers.dart';
 import '../../../core/widgets/file_attach.dart';
 import '../../../core/widgets/photo_picker.dart';
@@ -102,6 +103,29 @@ class ConsultasApi {
             fields: {if (text.isNotEmpty) 'body': text},
           );
     return ChatMessage.fromJson(json);
+  }
+
+  /// Video del chat (hasta 30 s): pide la URL firmada, sube el archivo directo
+  /// al almacenamiento y manda el mensaje con su ruta.
+  Future<ChatMessage> sendVideo(
+    String id,
+    PickedVideo video, {
+    String body = '',
+    void Function(double)? onProgress,
+  }) async {
+    final prep = await _api.sendJson('POST', '/admin/consultas/$id/messages/video', body: {
+      'type': video.contentType,
+      'size': video.size,
+    });
+    try {
+      await uploadToSignedUrl('${prep['signedUrl']}', video, onProgress: onProgress);
+    } catch (_) {
+      throw ApiException('upload', 'No se pudo subir el video. Revisá tu conexión y probá de nuevo.');
+    }
+    return ChatMessage.fromJson(await _api.sendJson('POST', '/admin/consultas/$id/messages', body: {
+      'body': body.trim(),
+      'videoPath': '${prep['path']}',
+    }));
   }
 
   /// Confirmar / no se hizo / reabrir. El pedido ya existe desde la cotización

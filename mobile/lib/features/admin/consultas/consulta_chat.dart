@@ -184,6 +184,11 @@ class ConsultaChatController extends Notifier<ConsultaChatState> {
     _deliver(out);
   }
 
+  /// Suma un mensaje que ya llegó al servidor (el video se sube aparte).
+  void addSent(ChatMessage sent) {
+    state = state.copyWith(messages: mergeChatMessages(state.messages, [sent]));
+  }
+
   /// Vuelve a intentar un mensaje que no salió.
   void retrySend(String localId) {
     final out = state.outbox.where((o) => o.localId == localId && o.failed).firstOrNull;

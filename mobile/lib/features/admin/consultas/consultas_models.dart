@@ -246,6 +246,7 @@ class ChatMessage {
     required this.body,
     this.image,
     this.audio,
+    this.video,
     this.createdAt,
   });
 
@@ -264,6 +265,9 @@ class ChatMessage {
   /// Dirección del audio grabado, o null.
   final String? audio;
 
+  /// Dirección del video corto, o null.
+  final String? video;
+
   /// Hora local.
   final DateTime? createdAt;
 
@@ -274,6 +278,7 @@ class ChatMessage {
         body: strOf(j['body']),
         image: strOrNull(j['image']),
         audio: strOrNull(j['audio']),
+        video: strOrNull(j['video']),
         createdAt: dateOf(j['createdAt']),
       );
 }
