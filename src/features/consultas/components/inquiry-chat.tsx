@@ -4,9 +4,19 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { compressImageToWebp } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
 import { toast } from "@/stores/toastStore";
-import { getInquiryChatAction, sendInquiryMessageAction } from "../actions";
+import {
+  getInquiryChatAction,
+  prepareChatVideoUploadAction,
+  sendInquiryMessageAction,
+} from "../actions";
 import type { ChatMessageView } from "../chat";
-import { MAX_CHAT_BODY, chatAudioExt } from "../schemas";
+import {
+  MAX_CHAT_BODY,
+  MAX_CHAT_VIDEO_BYTES,
+  MAX_CHAT_VIDEO_SECONDS,
+  chatAudioExt,
+  chatVideoExt,
+} from "../schemas";
 import {
   MAX_AUDIO_SECONDS,
   formatSeconds,
@@ -26,6 +36,23 @@ const dayFmt = new Intl.DateTimeFormat("es-AR", {
   month: "long",
 });
 const dayKey = (iso: string) => new Date(iso).toDateString();
+
+/** Duración del video en segundos (null si el navegador no lo puede leer). */
+function videoSeconds(file: File): Promise<number | null> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement("video");
+    v.preload = "metadata";
+    const done = (n: number | null) => {
+      URL.revokeObjectURL(url);
+      resolve(n);
+    };
+    v.onloadedmetadata = () =>
+      done(Number.isFinite(v.duration) ? v.duration : null);
+    v.onerror = () => done(null);
+    v.src = url;
+  });
+}
 
 /**
  * Chat en vivo de una consulta (pedido de Ale, 2026-11-25): la vendedora y el
@@ -53,6 +80,10 @@ export function InquiryChat({
   const [sending, setSending] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Video corto (hasta 30 s; sugerencia de Agustín, 2026-12-12).
+  const videoRef = useRef<HTMLInputElement>(null);
+  const [video, setVideo] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
   // Fecha del último mensaje conocido: de ahí en adelante se piden los nuevos.
   const lastAt = useRef<string | null>(null);
   // ¿Estaba mirando el final? Solo entonces se baja solo al llegar algo.
@@ -130,6 +161,40 @@ export function InquiryChat({
     [photoUrl],
   );
 
+  useEffect(
+    () => () => {
+      if (videoUrl) URL.revokeObjectURL(videoUrl);
+    },
+    [videoUrl],
+  );
+
+  async function pickVideo(file: File | null) {
+    if (videoRef.current) videoRef.current.value = "";
+    if (!file) {
+      setVideo(null);
+      setVideoUrl(null);
+      return;
+    }
+    if (!chatVideoExt(file.type)) {
+      toast("Ese archivo no es un video (MP4, MOV o WebM).", "danger");
+      return;
+    }
+    if (file.size > MAX_CHAT_VIDEO_BYTES) {
+      toast("El video pesa más de 50 MB. Mandá uno más corto.", "danger");
+      return;
+    }
+    const secs = await videoSeconds(file);
+    if (secs != null && secs > MAX_CHAT_VIDEO_SECONDS + 0.5) {
+      toast(
+        `El video dura ${Math.round(secs)} s. Se pueden mandar hasta ${MAX_CHAT_VIDEO_SECONDS} segundos.`,
+        "danger",
+      );
+      return;
+    }
+    setVideo(file);
+    setVideoUrl(URL.createObjectURL(file));
+  }
+
   function pickPhoto(file: File | null) {
     setPhoto(file);
     setPhotoUrl(file ? URL.createObjectURL(file) : null);
@@ -137,10 +202,35 @@ export function InquiryChat({
 
   async function send() {
     const body = text.trim();
-    if ((!body && !photo && !rec.audio) || sending || rec.recording) return;
+    if ((!body && !photo && !rec.audio && !video) || sending || rec.recording)
+      return;
     setSending(true);
     try {
+      let videoPath: string | null = null;
+      if (video) {
+        // El video va directo al bucket (no pasa por el servidor).
+        const prep = await prepareChatVideoUploadAction(
+          inquiryId,
+          video.type,
+          video.size,
+        );
+        if (!prep.ok) {
+          toast(prep.error.message, "danger");
+          return;
+        }
+        const up = await fetch(prep.data.signedUrl, {
+          method: "PUT",
+          headers: { "content-type": video.type },
+          body: video,
+        });
+        if (!up.ok) {
+          toast("No se pudo subir el video. Probá de nuevo.", "danger");
+          return;
+        }
+        videoPath = prep.data.path;
+      }
       const fd = new FormData();
+      if (videoPath) fd.set("videoPath", videoPath);
       fd.set("inquiryId", inquiryId);
       fd.set("body", body);
       if (photo) {
@@ -165,6 +255,7 @@ export function InquiryChat({
       append([res.data]);
       setText("");
       pickPhoto(null);
+      void pickVideo(null);
       rec.clear();
       if (fileRef.current) fileRef.current.value = "";
     } catch {
@@ -245,6 +336,15 @@ export function InquiryChat({
                       />
                     </button>
                   ) : null}
+                  {m.video ? (
+                    <video
+                      controls
+                      playsInline
+                      preload="metadata"
+                      src={m.video}
+                      className="max-h-64 w-auto max-w-full rounded-lg"
+                    />
+                  ) : null}
                   {m.audio ? (
                     <audio
                       controls
@@ -285,6 +385,24 @@ export function InquiryChat({
             }}
           >
             Quitar foto
+          </button>
+        </div>
+      ) : null}
+
+      {videoUrl ? (
+        <div className="flex items-center gap-3">
+          <video
+            src={videoUrl}
+            muted
+            playsInline
+            className="h-16 w-24 rounded-md object-cover"
+          />
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            onClick={() => void pickVideo(null)}
+          >
+            Quitar video
           </button>
         </div>
       ) : null}
@@ -351,6 +469,23 @@ export function InquiryChat({
         >
           📷
         </button>
+        <input
+          ref={videoRef}
+          type="file"
+          accept="video/mp4,video/quicktime,video/webm,video/3gpp"
+          className="hidden"
+          onChange={(e) => void pickVideo(e.target.files?.[0] ?? null)}
+        />
+        <button
+          type="button"
+          className="btn btn-secondary"
+          title={`Adjuntar un video (hasta ${MAX_CHAT_VIDEO_SECONDS} s)`}
+          aria-label="Adjuntar un video"
+          disabled={sending}
+          onClick={() => videoRef.current?.click()}
+        >
+          🎥
+        </button>
         <button
           type="button"
           className="btn btn-secondary"
@@ -395,11 +530,13 @@ export function InquiryChat({
           type="button"
           className="btn btn-primary"
           disabled={
-            sending || rec.recording || (!text.trim() && !photo && !rec.audio)
+            sending ||
+            rec.recording ||
+            (!text.trim() && !photo && !rec.audio && !video)
           }
           onClick={() => void send()}
         >
-          {sending ? "Enviando…" : "Enviar"}
+          {sending ? (video ? "Subiendo video…" : "Enviando…") : "Enviar"}
         </button>
       </div>
     </div>

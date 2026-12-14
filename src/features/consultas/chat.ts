@@ -1,13 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { NotFoundError, ValidationError } from "@/core/errors";
-import { deleteObject, storeImage, uploadObject } from "@/core/storage";
+import {
+  createUploadUrl,
+  deleteObject,
+  objectSize,
+  publicObjectUrl,
+  storeImage,
+  uploadObject,
+} from "@/core/storage";
 import { notifyAdmins } from "@/features/notifications/service";
 import * as repo from "./repository";
 import {
   CHAT_AUDIO_MIME,
   MAX_CHAT_AUDIO_BYTES,
   MAX_CHAT_BODY,
+  MAX_CHAT_VIDEO_BYTES,
   chatAudioExt,
+  chatVideoExt,
 } from "./schemas";
 
 /**
@@ -36,6 +45,8 @@ export type ChatMessageView = {
   image: string | null;
   /** Audio grabado en el chat (sugerencia de Agustín, 2026-12-10). */
   audio: string | null;
+  /** Video corto (sugerencia de Agustín, 2026-12-12). */
+  video: string | null;
   createdAt: string;
 };
 
@@ -72,6 +83,7 @@ export function toChatMessageView(
     body: row.body,
     image: row.image,
     audio: row.audio ?? null,
+    video: row.video ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -98,12 +110,73 @@ export function chatPreview(
   body: string,
   hasImage: boolean,
   hasAudio = false,
+  hasVideo = false,
 ): string {
   const text = body.replace(/\s+/g, " ").trim();
-  const mark = hasAudio ? "🎤" : hasImage ? "📷" : "";
-  if (!text) return hasAudio ? "🎤 Audio" : hasImage ? "📷 Foto" : "";
+  const mark = hasVideo ? "🎥" : hasAudio ? "🎤" : hasImage ? "📷" : "";
+  if (!text) {
+    return hasVideo
+      ? "🎥 Video"
+      : hasAudio
+        ? "🎤 Audio"
+        : hasImage
+          ? "📷 Foto"
+          : "";
+  }
   const short = text.length > 90 ? `${text.slice(0, 89)}…` : text;
   return mark ? `${mark} ${short}` : short;
+}
+
+/** Carpeta de los archivos del chat de una consulta. */
+const chatFolder = (inquiryId: string) => `consultas/${inquiryId}/chat/`;
+
+/**
+ * Prepara la subida directa de un video del chat: devuelve la URL firmada y
+ * la ruta que después se manda con el mensaje (`videoPath`).
+ */
+export async function prepareChatVideoUpload(
+  inquiryId: string,
+  type: string,
+  size: number,
+): Promise<{ path: string; signedUrl: string; token: string }> {
+  const ext = chatVideoExt(type);
+  if (!ext) {
+    throw new ValidationError("Ese archivo no es un video (MP4, MOV o WebM).");
+  }
+  if (size > MAX_CHAT_VIDEO_BYTES) {
+    throw new ValidationError(
+      "El video pesa más de 50 MB. Mandá uno más corto (hasta 30 segundos).",
+    );
+  }
+  if (!(await repo.findInquiryById(inquiryId))) {
+    throw new NotFoundError("La consulta ya no existe.");
+  }
+  return createUploadUrl(
+    BUCKET,
+    `${chatFolder(inquiryId)}${randomUUID()}.${ext}`,
+  );
+}
+
+/** Revisa el video ya subido y devuelve su URL pública (o lo borra). */
+async function acceptChatVideo(
+  inquiryId: string,
+  path: string,
+): Promise<string> {
+  const ok =
+    path.startsWith(chatFolder(inquiryId)) &&
+    /^[0-9a-f-]{36}\.(mp4|mov|webm|3gp)$/.test(
+      path.slice(chatFolder(inquiryId).length),
+    );
+  if (!ok) throw new ValidationError("Video inválido.");
+  const size = await objectSize(BUCKET, path);
+  if (size == null) {
+    throw new ValidationError("El video no terminó de subir. Probá de nuevo.");
+  }
+  if (size > MAX_CHAT_VIDEO_BYTES) {
+    await deleteObject(BUCKET, path).catch(() => undefined);
+    throw new ValidationError("El video pesa más de 50 MB.");
+  }
+  return publicObjectUrl(BUCKET, path);
 }
 
 /**
@@ -112,11 +185,17 @@ export function chatPreview(
  */
 export async function postChatMessage(
   inquiryId: string,
-  input: { body: string; image?: Buffer | null; audio?: ChatAudioInput | null },
+  input: {
+    body: string;
+    image?: Buffer | null;
+    audio?: ChatAudioInput | null;
+    /** Ruta del video ya subido con `prepareChatVideoUpload`. */
+    videoPath?: string | null;
+  },
   actor: ChatActor,
 ): Promise<ChatMessageView> {
   const body = input.body.trim();
-  if (!body && !input.image && !input.audio) {
+  if (!body && !input.image && !input.audio && !input.videoPath) {
     throw new ValidationError(
       "Escribí un mensaje, adjuntá una foto o grabá un audio.",
     );
@@ -138,12 +217,16 @@ export async function postChatMessage(
   const inquiry = await repo.findInquiryById(inquiryId);
   if (!inquiry) throw new NotFoundError("La consulta ya no existe.");
 
+  // El video ya está en el bucket: se revisa antes de guardar el mensaje.
+  const video = input.videoPath
+    ? await acceptChatVideo(inquiryId, input.videoPath)
+    : null;
   let image: string | null = null;
   let audio: string | null = null;
   let storedPath: string | null = null;
   let audioPath: string | null = null;
   const dropStored = async () => {
-    for (const path of [storedPath, audioPath]) {
+    for (const path of [storedPath, audioPath, input.videoPath ?? null]) {
       if (path) await deleteObject(BUCKET, path).catch(() => undefined);
     }
   };
@@ -180,6 +263,7 @@ export async function postChatMessage(
       body,
       image,
       audio,
+      video,
     });
   } catch (err) {
     // Que nada quede huérfano en el bucket si el mensaje no se guardó.
@@ -191,7 +275,7 @@ export async function postChatMessage(
   await notifyAdmins({
     kind: "inquiry_message",
     title: `${actor.name ?? "Mensaje"} · ${inquiry.title}`,
-    body: `${chatPreview(body, !!image, !!audio)} — ${inquiry.customerName}`,
+    body: `${chatPreview(body, !!image, !!audio, !!video)} — ${inquiry.customerName}`,
     link: PAGE,
     actorId: actor.id,
   }).catch(() => undefined);

@@ -253,6 +253,7 @@ export async function insertInquiryMessage(values: {
   body: string;
   image: string | null;
   audio?: string | null;
+  video?: string | null;
 }): Promise<InquiryMessage> {
   const [row] = await db.insert(inquiryMessages).values(values).returning();
   return row!;
@@ -315,11 +316,15 @@ export async function listInquiryChatImages(
   inquiryId: string,
 ): Promise<string[]> {
   const rows = await db
-    .select({ image: inquiryMessages.image, audio: inquiryMessages.audio })
+    .select({
+      image: inquiryMessages.image,
+      audio: inquiryMessages.audio,
+      video: inquiryMessages.video,
+    })
     .from(inquiryMessages)
     .where(eq(inquiryMessages.inquiryId, inquiryId))
     .orderBy(asc(inquiryMessages.createdAt));
   return rows
-    .flatMap((r) => [r.image, r.audio])
+    .flatMap((r) => [r.image, r.audio, r.video])
     .filter((u): u is string => !!u);
 }

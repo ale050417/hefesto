@@ -102,3 +102,43 @@ export async function deleteObject(
   const { error } = await supabase.storage.from(bucket).remove([path]);
   if (error) throw error;
 }
+
+/**
+ * URL firmada para que el navegador o la app suban UN archivo directo al
+ * bucket (sin pasar por Vercel, que corta los pedidos de más de 4,5 MB).
+ * Vence en 2 horas.
+ */
+export async function createUploadUrl(
+  bucket: string,
+  path: string,
+): Promise<{ signedUrl: string; token: string; path: string }> {
+  const supabase = getSupabaseAdmin();
+  const { data, error } = await supabase.storage
+    .from(bucket)
+    .createSignedUploadUrl(path);
+  if (error || !data) throw error ?? new Error("No se pudo preparar la subida");
+  return { signedUrl: data.signedUrl, token: data.token, path: data.path };
+}
+
+/** Peso del objeto en bytes, o null si no existe. */
+export async function objectSize(
+  bucket: string,
+  path: string,
+): Promise<number | null> {
+  const supabase = getSupabaseAdmin();
+  const slash = path.lastIndexOf("/");
+  const { data, error } = await supabase.storage
+    .from(bucket)
+    .list(path.slice(0, slash), { search: path.slice(slash + 1), limit: 1 });
+  if (error) throw error;
+  const hit = data?.find((o) => o.name === path.slice(slash + 1));
+  if (!hit) return null;
+  const size = (hit.metadata as { size?: number } | null)?.size;
+  return typeof size === "number" ? size : 0;
+}
+
+/** URL pública de un objeto. */
+export function publicObjectUrl(bucket: string, path: string): string {
+  return getSupabaseAdmin().storage.from(bucket).getPublicUrl(path).data
+    .publicUrl;
+}

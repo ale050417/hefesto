@@ -7,6 +7,7 @@ import { type ActionResult, toActionError } from "@/core/errors";
 import {
   getChat,
   postChatMessage,
+  prepareChatVideoUpload,
   readChatAudio,
   type ChatMessageView,
 } from "./chat";
@@ -236,6 +237,33 @@ export async function getInquiryChatAction(
 }
 
 /**
+ * Prepara la subida directa de un video del chat (hasta 30 s): el navegador
+ * lo sube al bucket con la URL firmada y después manda el mensaje con
+ * `videoPath`.
+ */
+export async function prepareChatVideoUploadAction(
+  inquiryId: unknown,
+  type: unknown,
+  size: unknown,
+): Promise<ActionResult<{ path: string; signedUrl: string; token: string }>> {
+  const actor = await chatActor();
+  if (!actor) return NOT_STAFF;
+  const id = idSchema.safeParse(inquiryId);
+  if (!id.success) return invalid("Consulta inválida.");
+  if (typeof type !== "string" || typeof size !== "number") {
+    return invalid("Video inválido.");
+  }
+  try {
+    return {
+      ok: true,
+      data: await prepareChatVideoUpload(id.data, type, size),
+    };
+  } catch (error) {
+    return { ok: false, error: toActionError(error) };
+  }
+}
+
+/**
  * Manda un mensaje (FormData: inquiryId, body y, opcionales, file = una foto
  * y audio = un audio grabado).
  */
@@ -263,10 +291,12 @@ export async function sendInquiryMessageAction(
   }
   const audio = await readChatAudio(formData.get("audio"));
   if (audio && "error" in audio) return invalid(audio.error);
+  const vp = formData.get("videoPath");
+  const videoPath = typeof vp === "string" && vp ? vp : null;
   try {
     const data = await postChatMessage(
       id.data,
-      { body: body.data.body, image, audio },
+      { body: body.data.body, image, audio, videoPath },
       actor,
     );
     return { ok: true, data };

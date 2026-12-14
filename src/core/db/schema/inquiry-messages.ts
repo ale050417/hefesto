@@ -28,6 +28,8 @@ export const inquiryMessages = pgTable(
     image: text("image"),
     // Audio grabado en el chat (0090), en la misma carpeta que las fotos.
     audio: text("audio"),
+    // Video corto (0092, hasta 30 s), subido directo al bucket.
+    video: text("video"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

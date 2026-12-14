@@ -645,6 +645,13 @@
       "when": 1797120000000,
       "tag": "0091_inquiry_extra_items",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1797206400000,
+      "tag": "0092_inquiry_chat_video",
+      "breakpoints": true
     }
   ]
 }

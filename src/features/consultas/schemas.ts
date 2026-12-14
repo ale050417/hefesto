@@ -57,6 +57,27 @@ export const CHAT_AUDIO_MIME: Record<string, string> = {
   wav: "audio/wav",
 };
 
+/**
+ * Video del chat (sugerencia de Agustín, 2026-12-12; Ale: "30 segundos
+ * máximo"). Se sube directo al bucket con una URL firmada: no pasa por Vercel.
+ */
+export const MAX_CHAT_VIDEO_SECONDS = 30;
+export const MAX_CHAT_VIDEO_BYTES = 50 * 1024 * 1024;
+export function chatVideoExt(type: string): string | null {
+  const mime = type.split(";")[0]!.trim().toLowerCase();
+  if (mime === "video/mp4") return "mp4";
+  if (mime === "video/quicktime") return "mov";
+  if (mime === "video/webm") return "webm";
+  if (mime === "video/3gpp") return "3gp";
+  return null;
+}
+export const CHAT_VIDEO_MIME: Record<string, string> = {
+  mp4: "video/mp4",
+  mov: "video/quicktime",
+  webm: "video/webm",
+  "3gp": "video/3gpp",
+};
+
 /** Adjuntos que no son fotos (audios, PDF, video corto). */
 export const MAX_INQUIRY_FILES = 8;
 /** Vercel corta los pedidos de más de 4,5 MB: el tope real es este. */

@@ -90,10 +90,14 @@ export const POST = withApi(
     let rawBody: unknown = "";
     let image: Buffer | null = null;
     let audio: ChatAudioInput | null = null;
+    // Video ya subido directo al bucket (ver messages/video).
+    let videoPath: string | null = null;
     if ((request.headers.get("content-type") ?? "").includes("multipart/")) {
       const form = await request.formData().catch(() => null);
       if (!form) return apiError("invalid", "Mensaje inválido.");
       rawBody = String(form.get("body") ?? "");
+      const vp = form.get("videoPath");
+      if (typeof vp === "string" && vp) videoPath = vp;
       const file = form.get("file");
       if (file instanceof File && file.size > 0) {
         if (!ALLOWED_TYPES.includes(file.type)) {
@@ -113,8 +117,12 @@ export const POST = withApi(
     } else {
       const json = (await request.json().catch(() => null)) as {
         body?: unknown;
+        videoPath?: unknown;
       } | null;
       rawBody = json?.body ?? "";
+      if (typeof json?.videoPath === "string" && json.videoPath) {
+        videoPath = json.videoPath;
+      }
     }
     const parsed = chatMessageSchema.safeParse({ body: rawBody });
     if (!parsed.success) {
@@ -126,7 +134,7 @@ export const POST = withApi(
     try {
       const message = await postChatMessage(
         id.data,
-        { body: parsed.data.body, image, audio },
+        { body: parsed.data.body, image, audio, videoPath },
         apiActor(auth.user),
       );
       return apiOk(message, { status: 201 });
