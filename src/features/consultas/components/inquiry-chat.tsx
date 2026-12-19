@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { consultaTopic } from "@/core/realtime/topics";
+import { useRealtimePing } from "@/hooks/use-realtime-ping";
 import { compressImageToWebp } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
 import { toast } from "@/stores/toastStore";
@@ -23,8 +25,14 @@ import {
   useAudioRecorder,
 } from "./use-audio-recorder";
 
-/** Cada cuánto se piden los mensajes nuevos con el chat abierto. */
-const POLL_MS = 4_000;
+/**
+ * Los mensajes nuevos llegan por aviso en vivo (2026-12-18: antes se pedían
+ * cada 4 s y era lo que más gastaba del servidor). Si el aviso no conecta, se
+ * pregunta cada `FALLBACK_MS`; con el aviso andando, igual una vez por minuto
+ * por si alguno se perdió.
+ */
+const FALLBACK_MS = 10_000;
+const SAFETY_MS = 60_000;
 
 const timeFmt = new Intl.DateTimeFormat("es-AR", {
   hour: "2-digit",
@@ -57,7 +65,7 @@ function videoSeconds(file: File): Promise<number | null> {
 /**
  * Chat en vivo de una consulta (pedido de Ale, 2026-11-25): la vendedora y el
  * operador conversan acá, con texto, fotos y audios, hasta dejar todo definido. Los
- * mensajes nuevos se piden solos cada pocos segundos mientras está abierto.
+ * mensajes nuevos aparecen solos mientras está abierto (aviso en vivo).
  *
  * `footer` es para la acción del operador ("Crear cotización").
  */
@@ -105,12 +113,22 @@ export function InquiryChat({
     lastAt.current = incoming[incoming.length - 1]!.createdAt;
   }, []);
 
-  // Carga inicial + pedido periódico de lo nuevo (pestaña visible).
+  // Pedir lo nuevo: lo llama el aviso en vivo (o el respaldo).
+  const pullNew = useRef<() => void>(() => {});
+
+  // Carga inicial; lo nuevo llega con `useRealtimePing` (abajo).
   useEffect(() => {
     let active = true;
     let busy = false;
+    // Un aviso que llega mientras se está pidiendo no se pierde: al terminar
+    // se pide otra vez (si no, ese mensaje tardaba hasta el próximo aviso).
+    let again = false;
     const pull = async (first: boolean) => {
-      if (busy || (!first && document.hidden)) return;
+      if (!first && document.hidden) return;
+      if (busy) {
+        again = true;
+        return;
+      }
       busy = true;
       try {
         const res = await getInquiryChatAction(
@@ -131,22 +149,26 @@ export function InquiryChat({
         }
       } finally {
         busy = false;
+        if (again && active) {
+          again = false;
+          void pull(false);
+        }
       }
     };
     void pull(true);
-    const timer = setInterval(() => void pull(false), POLL_MS);
-    const onVisible = () => {
-      if (!document.hidden) void pull(false);
-    };
-    document.addEventListener("visibilitychange", onVisible);
+    pullNew.current = () => void pull(false);
     return () => {
       active = false;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisible);
+      pullNew.current = () => {};
     };
     // onRead queda afuera a propósito: cambia de identidad en cada render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [inquiryId, append]);
+
+  useRealtimePing(consultaTopic(inquiryId), () => pullNew.current(), {
+    fallbackMs: FALLBACK_MS,
+    safetyMs: SAFETY_MS,
+  });
 
   // Al llegar mensajes: bajar al final si ya estaba ahí (o es la carga inicial).
   useEffect(() => {

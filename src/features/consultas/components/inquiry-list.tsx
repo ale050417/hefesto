@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CONSULTAS_TOPIC } from "@/core/realtime/topics";
+import { useRealtimePing } from "@/hooks/use-realtime-ping";
 import { Badge } from "@/components/ui/badge";
 import { SharePhotoButton } from "@/components/shared/share-photo-button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -101,16 +103,27 @@ export function InquiryList({
   const chatting = inquiries.find((r) => r.id === chatId) ?? null;
   const router = useRouter();
 
-  // La lista se actualiza sola (mensajes nuevos, cotizaciones): cada 20 s con
-  // la pestaña visible y sin un formulario abierto encima.
+  // La lista se actualiza sola (mensajes nuevos, cotizaciones) cuando el
+  // servidor avisa que algo cambió (2026-12-18; antes se recargaba entera cada
+  // 20 s). Con un formulario abierto encima se espera a que se cierre.
   const busyModal = !!answering || !!confirming || !!deleting;
+  const busyRef = useRef(busyModal);
+  const missed = useRef(false);
   useEffect(() => {
-    if (busyModal) return;
-    const timer = setInterval(() => {
-      if (!document.hidden) router.refresh();
-    }, 20_000);
-    return () => clearInterval(timer);
+    busyRef.current = busyModal;
+    if (!busyModal && missed.current) {
+      missed.current = false;
+      router.refresh();
+    }
   }, [router, busyModal]);
+  useRealtimePing(
+    CONSULTAS_TOPIC,
+    () => {
+      if (busyRef.current) missed.current = true;
+      else router.refresh();
+    },
+    { fallbackMs: 30_000, safetyMs: 5 * 60_000 },
+  );
 
   const { deleteResource: removeInquiry } = useDeleteResource({
     action: (id: string) => deleteInquiryAction(id),

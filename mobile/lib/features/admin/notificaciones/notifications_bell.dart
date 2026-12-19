@@ -34,10 +34,12 @@ class NotificationsBell extends ConsumerWidget {
 }
 
 /// Mantiene al día las notificaciones mientras el panel está a la vista: al
-/// entrar, cada minuto y cuando la app vuelve al frente. Con la app en segundo
-/// plano no pide nada. Envuelve el contenido de `AdminShell`.
+/// entrar, cada 2 minutos y cuando la app vuelve al frente. Con la app en
+/// segundo plano no pide nada (los avisos llegan por push). Antes era cada
+/// minuto; se estiró para gastar menos servidor (2026-12-18). Envuelve el
+/// contenido de `AdminShell`.
 class NotificationsPoller extends ConsumerStatefulWidget {
-  const NotificationsPoller({super.key, required this.child, this.every = const Duration(seconds: 60)});
+  const NotificationsPoller({super.key, required this.child, this.every = const Duration(minutes: 2)});
   final Widget child;
   final Duration every;
 

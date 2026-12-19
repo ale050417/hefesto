@@ -7,7 +7,14 @@ import {
   manualSales,
 } from "@/core/db/schema";
 import type { InquiryExtraItem } from "@/core/db/schema/inquiries";
+import { pingRealtime } from "@/core/realtime/ping";
+import { CONSULTAS_TOPIC, consultaTopic } from "@/core/realtime/topics";
 import type { InquiryStatus } from "./schemas";
+
+// Cada escritura avisa en vivo (sin datos) a las pantallas abiertas, en la web
+// y en la app: así no tienen que preguntar cada pocos segundos (2026-12-18).
+// Va acá y no en cada acción para que ningún camino se quede sin aviso.
+const pingList = () => pingRealtime(CONSULTAS_TOPIC);
 
 export type Inquiry = typeof inquiries.$inferSelect;
 
@@ -48,6 +55,7 @@ export async function insertInquiry(values: {
   createdByName: string | null;
 }): Promise<Inquiry> {
   const [row] = await db.insert(inquiries).values(values).returning();
+  pingList();
   return row!;
 }
 
@@ -70,6 +78,7 @@ export async function appendInquiryImage(
       ),
     )
     .returning({ id: inquiries.id });
+  if (rows.length > 0) pingList();
   return rows.length > 0;
 }
 
@@ -115,6 +124,7 @@ export async function saveInquiryAnswer(
       ),
     )
     .returning();
+  if (row) pingList();
   return row ?? null;
 }
 
@@ -137,6 +147,7 @@ export async function appendInquiryFile(
       ),
     )
     .returning({ id: inquiries.id });
+  if (rows.length > 0) pingList();
   return rows.length > 0;
 }
 
@@ -157,6 +168,7 @@ export async function claimInquiryConfirmation(
     })
     .where(and(eq(inquiries.id, id), eq(inquiries.status, "answered")))
     .returning();
+  if (row) pingList();
   return row ?? null;
 }
 
@@ -169,6 +181,7 @@ export async function setInquirySale(
     .set({ saleId, updatedAt: new Date() })
     .where(eq(inquiries.id, id))
     .returning();
+  if (row) pingList();
   return row ?? null;
 }
 
@@ -182,6 +195,7 @@ export async function setInquiryExtraItems(
     .set({ extraItems, updatedAt: new Date() })
     .where(eq(inquiries.id, id))
     .returning();
+  if (row) pingList();
   return row ?? null;
 }
 
@@ -198,11 +212,13 @@ export async function setInquiryStatus(
     })
     .where(eq(inquiries.id, id))
     .returning();
+  if (row) pingList();
   return row ?? null;
 }
 
 export async function deleteInquiryRow(id: string): Promise<void> {
   await db.delete(inquiries).where(eq(inquiries.id, id));
+  pingList();
 }
 
 /** Cómo paga el cliente: se sabe recién cuando seña (el pedido ya existe). */
@@ -256,6 +272,8 @@ export async function insertInquiryMessage(values: {
   video?: string | null;
 }): Promise<InquiryMessage> {
   const [row] = await db.insert(inquiryMessages).values(values).returning();
+  // El chat abierto trae el mensaje; la lista, su numerito de "sin leer".
+  pingRealtime(consultaTopic(values.inquiryId), CONSULTAS_TOPIC);
   return row!;
 }
 

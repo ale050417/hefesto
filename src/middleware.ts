@@ -32,6 +32,12 @@ function redirectToLogin(request: NextRequest): NextResponse {
  *  - La llamada de refresco tiene timeout (fetchWithTimeout) y try/catch: si
  *    auth no responde, la app NO se cuelga ni tira 500 global; el request pasa
  *    y los guards del servidor deciden con el token que ya está en la cookie.
+ *
+ * Ahorro (2026-12-18, Vercel pausó la cuenta por CPU):
+ *  - `getClaims()` en vez de `getUser()`: valida el token acá mismo, sin ir a
+ *    Supabase en cada pedido; igual lo renueva si venció.
+ *  - No corre en `/api/*` (ver `config`): cada ruta valida su propia sesión y
+ *    la renueva si hace falta, y la app manda su token en el header.
  */
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -68,8 +74,8 @@ export async function middleware(request: NextRequest) {
   let user: unknown = null;
   let authUnavailable = false;
   try {
-    const { data, error } = await supabase.auth.getUser();
-    user = data?.user ?? null;
+    const { data, error } = await supabase.auth.getClaims();
+    user = data?.claims ?? null;
     // "Sesión ausente/incompleta" es un estado normal, no una falla de red.
     if (error && error.name !== "AuthSessionMissingError") {
       authUnavailable = true;
@@ -92,6 +98,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    // Afuera: la API (cada ruta valida y renueva su sesión; la app usa su
+    // token, sin cookies), lo estático de Next y los archivos públicos.
+    "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|js|css|map|txt|xml|json|webmanifest|woff2?|ttf|otf|mp3|mp4|webm|pdf)$).*)",
   ],
 };

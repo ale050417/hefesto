@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show RealtimeChannel, RealtimeSubscribeStatus, Supabase;
 
 import '../../../core/api/api_client.dart';
 import '../../../core/audio/voice.dart';
+import '../../../core/realtime/topics.dart';
 import '../../../core/widgets/photo_picker.dart';
 import 'consultas_api.dart';
 import 'consultas_models.dart';
@@ -79,18 +81,28 @@ class ConsultaChatState {
 }
 
 /// Chat en vivo de una consulta (pedido de Ale, 2026-11-25): carga la
-/// conversación, pide las novedades cada [pollEvery] mientras la pantalla está
-/// abierta y la app al frente, y manda los mensajes mostrando "enviando…"
-/// hasta que el servidor responde.
+/// conversación, trae las novedades mientras la pantalla está abierta y la app
+/// al frente, y manda los mensajes mostrando "enviando…" hasta que el servidor
+/// responde.
+///
+/// Las novedades llegan por aviso en vivo (2026-12-18: antes se pedían cada
+/// 4 s y era lo que más gastaba del servidor). Si el aviso no conecta, se
+/// pregunta cada [pollWithoutLive]; con el aviso andando, igual cada
+/// [pollWithLive] por si alguno se perdió.
 class ConsultaChatController extends Notifier<ConsultaChatState> {
   ConsultaChatController(this.inquiryId);
   final String inquiryId;
 
-  /// Cada cuánto se piden los mensajes nuevos con el chat abierto.
-  static const pollEvery = Duration(seconds: 4);
+  static const pollWithoutLive = Duration(seconds: 10);
+  static const pollWithLive = Duration(seconds: 60);
 
   Timer? _timer;
+  RealtimeChannel? _channel;
+  bool _live = false;
   bool _fetching = false;
+  // Un aviso que llega mientras se está pidiendo no se pierde: al terminar se
+  // vuelve a pedir.
+  bool _again = false;
   bool _loaded = false;
   int _nextLocalId = 0;
 
@@ -111,18 +123,49 @@ class ConsultaChatController extends Notifier<ConsultaChatState> {
   ConsultasApi get _api => ref.read(consultasApiProvider);
 
   void _start() {
-    _timer ??= Timer.periodic(pollEvery, (_) => refresh());
+    _listen();
+    _timer ??= Timer.periodic(_live ? pollWithLive : pollWithoutLive, (_) => refresh());
+  }
+
+  /// Escucha el aviso en vivo de esta consulta.
+  void _listen() {
+    if (_channel != null) return;
+    try {
+      _channel = Supabase.instance.client
+          .channel(consultaTopic(inquiryId))
+          .onBroadcast(event: pingEvent, callback: (_) => refresh())
+          .subscribe((status, [error]) {
+        final live = status == RealtimeSubscribeStatus.subscribed;
+        if (live == _live) return;
+        _live = live;
+        // Cambia el ritmo del respaldo: lento con aviso, más seguido sin él.
+        if (_timer != null) {
+          _timer!.cancel();
+          _timer = null;
+          _start();
+        }
+        // Recién conectado: ponerse al día por si llegó algo en el medio.
+        if (live) refresh();
+      });
+    } catch (_) {
+      // Sin aviso en vivo: el respaldo pregunta solo cada [pollWithoutLive].
+      _channel = null;
+    }
   }
 
   void _stop() {
     _timer?.cancel();
     _timer = null;
+    final channel = _channel;
+    _channel = null;
+    _live = false;
+    if (channel != null) Supabase.instance.client.removeChannel(channel);
   }
 
   /// La app pasó a segundo plano: se dejan de pedir novedades.
   void pause() => _stop();
 
-  /// La app volvió al frente: novedades ya mismo y de nuevo cada [pollEvery].
+  /// La app volvió al frente: novedades ya mismo y de nuevo en vivo.
   void resume() {
     if (!ref.mounted) return;
     // Si la primera carga falló, se retoma solo con "Reintentar".
@@ -141,7 +184,11 @@ class ConsultaChatController extends Notifier<ConsultaChatState> {
 
   /// Pide la conversación entera (la primera vez) o solo lo nuevo.
   Future<void> refresh() async {
-    if (_fetching || !ref.mounted) return;
+    if (!ref.mounted) return;
+    if (_fetching) {
+      _again = true;
+      return;
+    }
     _fetching = true;
     final first = !_loaded;
     try {
@@ -171,6 +218,10 @@ class ConsultaChatController extends Notifier<ConsultaChatState> {
       }
     } finally {
       _fetching = false;
+      if (_again && ref.mounted && _loaded) {
+        _again = false;
+        refresh();
+      }
     }
   }
 

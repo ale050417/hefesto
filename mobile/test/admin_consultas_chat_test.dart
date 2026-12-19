@@ -1,6 +1,7 @@
 // Chat en vivo de una consulta (pedido de Ale, 2026-11-25): globos, envío de
-// texto y fotos, reintento, novedades cada 4 segundos, el botón "Chat" de la
-// tarjeta y "Crear cotización" para quien cotiza. Todo con una API de mentira.
+// texto y fotos, reintento, novedades (en las pruebas no hay aviso en vivo:
+// llegan por el respaldo, cada 10 s), el botón "Chat" de la tarjeta y "Crear
+// cotización" para quien cotiza. Todo con una API de mentira.
 
 import 'dart:async';
 
@@ -34,9 +35,10 @@ Future<void> settle(WidgetTester tester, [int frames = 8]) async {
   }
 }
 
-/// Deja pasar un pedido de novedades (4 s) y que la pantalla lo dibuje.
+/// Deja pasar un pedido de novedades del respaldo (sin aviso en vivo, como en
+/// las pruebas) y que la pantalla lo dibuje.
 Future<void> nextPoll(WidgetTester tester) async {
-  await tester.pump(ConsultaChatController.pollEvery);
+  await tester.pump(ConsultaChatController.pollWithoutLive);
   await settle(tester, 4);
 }
 

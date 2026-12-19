@@ -27,10 +27,10 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const supabase = await createClient();
 
   // Verificación LOCAL del token (getClaims): valida la firma/expiración del JWT
-  // sin ida y vuelta a Supabase en CADA request. El middleware ya refrescó y
-  // validó la sesión contra el server, así que acá alcanza con leer los claims
-  // (mucho menos latencia por navegación y por cada router.refresh()). Si por lo
-  // que sea getClaims no devuelve nada, caemos a getUser() (red) para no romper.
+  // sin ida y vuelta a Supabase en CADA request. En las páginas el middleware ya
+  // renovó la sesión si hacía falta; en `/api/*` (donde el middleware no corre,
+  // 2026-12-18) getClaims la renueva acá y la ruta guarda la cookie nueva. Si
+  // por lo que sea getClaims no devuelve nada, caemos a getUser() (red).
   let id: string | null = null;
   let email: string | null = null;
   try {

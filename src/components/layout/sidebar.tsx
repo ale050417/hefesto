@@ -3,7 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { CONSULTAS_TOPIC } from "@/core/realtime/topics";
+import { useRealtimePing } from "@/hooks/use-realtime-ping";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
 import { openPalette } from "./command-palette";
@@ -346,12 +348,20 @@ type NavCounts = {
   openInquiries: number;
 };
 
+/** Cada cuánto se renuevan los contadores con el panel a la vista. */
+const NAV_COUNTS_MS = 2 * 60_000;
+
 /**
- * Contadores del menú (pendientes de pago, en producción, stock bajo). Se
- * piden una vez al montar y cada 60 s; si falla, simplemente no se muestran.
+ * Contadores del menú (pendientes de pago, en producción, stock bajo,
+ * consultas). Se piden al montar, cada 2 minutos con la pestaña a la vista y
+ * al toque cuando entra o cambia una consulta (aviso en vivo). Antes era cada
+ * 60 s aunque la pestaña estuviera escondida todo el día (2026-12-18). Si
+ * falla, simplemente no se muestran.
  */
 function useNavCounts(): NavCounts | null {
   const [counts, setCounts] = useState<NavCounts | null>(null);
+  // Volver a pedir: lo llama el aviso en vivo (o el respaldo cada 2 minutos).
+  const reload = useRef<() => void>(() => {});
   useEffect(() => {
     let alive = true;
     const load = async () => {
@@ -364,13 +374,17 @@ function useNavCounts(): NavCounts | null {
         /* sin contadores */
       }
     };
+    reload.current = () => void load();
     void load();
-    const id = window.setInterval(load, 60_000);
     return () => {
       alive = false;
-      window.clearInterval(id);
+      reload.current = () => {};
     };
   }, []);
+  useRealtimePing(CONSULTAS_TOPIC, () => reload.current(), {
+    fallbackMs: NAV_COUNTS_MS,
+    safetyMs: NAV_COUNTS_MS,
+  });
   return counts;
 }
 
