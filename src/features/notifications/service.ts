@@ -1,4 +1,6 @@
 import type { ResolveInput } from "@/core/auth/perm-defs";
+import { pingRealtime } from "@/core/realtime/ping";
+import { AVISOS_TOPIC } from "@/core/realtime/topics";
 import {
   activeKinds,
   isAdminNotificationKind,
@@ -165,7 +167,32 @@ export async function notifyAdmins(params: {
     body: params.body ?? null,
     link: params.link ?? null,
   });
+  // La campana de la app se actualiza en el momento, sin preguntar cada rato.
+  pingRealtime(AVISOS_TOPIC);
   await sendAdminPush({ ...params, kind }).catch((error) =>
+    console.error("[push] falló el envío:", error),
+  );
+}
+
+/** Aviso del panel para UNA sola persona del equipo (campana y push). */
+export async function notifyStaffMember(params: {
+  profileId: string;
+  kind: AdminNotificationKind;
+  title: string;
+  body?: string | null;
+  link?: string | null;
+}): Promise<void> {
+  const { profileId, ...message } = params;
+  await repo.insertNotification({
+    audience: "admin",
+    customerId: profileId,
+    kind: message.kind,
+    title: message.title,
+    body: message.body ?? null,
+    link: message.link ?? null,
+  });
+  pingRealtime(AVISOS_TOPIC);
+  await sendAdminPush({ ...message, onlyFor: profileId }).catch((error) =>
     console.error("[push] falló el envío:", error),
   );
 }

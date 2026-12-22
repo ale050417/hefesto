@@ -384,10 +384,10 @@ void main() {
       expect(find.byType(NotificationsScreen), findsOneWidget);
     });
 
-    testWidgets('con el panel a la vista se actualiza cada minuto; en segundo plano no, y al volver sí', (tester) async {
+    testWidgets('con el panel a la vista se actualiza cada 2 minutos (respaldo); en segundo plano no, y al volver sí', (tester) async {
       final api = await openPanel(tester);
       expect(api.lists, 1);
-      await tester.pump(const Duration(seconds: 61));
+      await tester.pump(const Duration(seconds: 121));
       await tester.pump();
       expect(api.lists, 2);
       // Entra un aviso nuevo: el globito sube solo.
@@ -396,7 +396,7 @@ void main() {
         'unread': 3,
         'kinds': kindsJson(),
       });
-      await tester.pump(const Duration(seconds: 61));
+      await tester.pump(const Duration(seconds: 121));
       await tester.pump();
       expect(api.lists, 3);
       expect(find.text('Tenés 3 novedades'), findsOneWidget);
@@ -409,7 +409,7 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       expect(api.lists, 4, reason: 'al volver a la app se actualiza enseguida');
-      await tester.pump(const Duration(seconds: 61));
+      await tester.pump(const Duration(seconds: 121));
       await tester.pump();
       expect(api.lists, 5);
     });

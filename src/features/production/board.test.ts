@@ -30,6 +30,7 @@ const sale = (over: Partial<BoardManualSale>): BoardManualSale => ({
   customerName: "Feria",
   total: "10000.00",
   saleDate: hoursAgo(10),
+  createdAt: hoursAgo(10),
   ...over,
 });
 
@@ -83,6 +84,16 @@ describe("buildBoardOrders", () => {
       NOW,
     );
     expect(cards.map((c) => c.id).sort()).toEqual(["mnuevo", "nuevo"]);
+  });
+
+  it("lo que lleva más de 30 días sin pagar sale del tablero", () => {
+    const old = { status: "pending_payment", createdAt: hoursAgo(31 * 24) };
+    const cards = buildBoardOrders(
+      [order(old as Partial<OrderListItem>)],
+      [sale(old as Partial<BoardManualSale>), sale({ id: "pagada" })],
+      NOW,
+    );
+    expect(cards.map((c) => c.id)).toEqual(["pagada"]);
   });
 
   it("incluye todas las etapas del taller", () => {

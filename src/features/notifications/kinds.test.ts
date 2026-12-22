@@ -106,6 +106,13 @@ describe("pickPushTargets · a qué dispositivos se manda", () => {
     expect(ids(pickPushTargets(targets, "inquiry", null))).toEqual(["x"]);
   });
 
+  it("un aviso para una persona no le llega al resto", () => {
+    const targets = [target("agus"), target("anto")];
+    expect(ids(pickPushTargets(targets, "delay", null, "agus"))).toEqual([
+      "agus",
+    ]);
+  });
+
   it("el dueño recibe todo; un operador sin rol, nada", () => {
     const targets = [
       target("ale", {

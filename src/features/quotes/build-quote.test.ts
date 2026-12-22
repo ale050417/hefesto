@@ -60,6 +60,10 @@ describe("buildQuoteText", () => {
         "* Ancho: 5cm x 4cm",
         "* Grosor: 2mm",
         "",
+        "❗ ¡IMPORTANTE! ACLARACIÓN ❗",
+        "",
+        "📌 Las dimensiones y el precio indicados corresponden a la cotización realizada y pueden variar si se modifica el diseño, tamaño, cantidad o características de la pieza.",
+        "",
         "💰 PRECIO",
         "* Precio (Por unidad): $ 2.500 c/u",
         "* Precio (A partir de 10 unidades): $ 1.200 c/u",
@@ -71,10 +75,6 @@ describe("buildQuoteText", () => {
         "",
         "💸 SEÑA: 50%",
         "La seña es necesaria para confirmar el encargo y comenzar con el trabajo.",
-        "",
-        "📝 ACLARACIÓN:",
-        "",
-        "📌 Las dimensiones y el precio indicados corresponden a la cotización realizada y pueden variar si se modifica el diseño, tamaño, cantidad o características de la pieza.",
       ].join("\n"),
     );
   });
@@ -117,7 +117,8 @@ describe("buildQuoteText", () => {
       DEFAULT_QUOTE_DEFAULTS,
     );
     expect(text).toContain("💸 SEÑA: 30%\nSeña para empezar.");
-    expect(text.endsWith("📌 Nota uno\n\nEntrega en 5 días.")).toBe(true);
+    expect(text).toContain("📌 Nota uno\n\nEntrega en 5 días.");
+    expect(text.indexOf("ACLARACIÓN")).toBeLessThan(text.indexOf("SEÑA"));
   });
 });
 

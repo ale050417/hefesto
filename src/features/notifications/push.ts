@@ -76,9 +76,12 @@ export function pickPushTargets(
   targets: repo.PushTarget[],
   kind: AdminNotificationKind,
   actorId: string | null,
+  /** Si viene, el aviso es solo para esta persona. */
+  onlyFor: string | null = null,
 ): repo.PushTarget[] {
   return targets.filter((t) => {
     if (actorId && t.profileId === actorId) return false;
+    if (onlyFor && t.profileId !== onlyFor) return false;
     const allowed = activeKinds(
       {
         enumRole: t.enumRole,
@@ -102,6 +105,7 @@ export async function sendAdminPush(params: {
   body?: string | null;
   link?: string | null;
   actorId?: string | null;
+  onlyFor?: string | null;
 }): Promise<void> {
   // Web Push (navegadores) y FCM (la app) se configuran por separado: si falta
   // uno, igual se manda por el otro.
@@ -112,6 +116,7 @@ export async function sendAdminPush(params: {
     await repo.listStaffPushTargets(),
     params.kind,
     params.actorId ?? null,
+    params.onlyFor ?? null,
   );
   if (targets.length === 0) return;
 

@@ -6,12 +6,12 @@ import { orderStatusSchema } from "@/features/orders/schemas";
 /**
  * GET /api/v1/admin/sales — ventas unificadas (online + manuales) para el
  * tablero de pedidos de la app (2026-10-31). Permiso: pedidos/ver.
- * Query: type (all|online|manual), status, q, limit (máx 200).
+ * Query: type (all|online|manual|archived), status, q, limit (máx 200).
  */
 export const dynamic = "force-dynamic";
 
 const querySchema = z.object({
-  type: z.enum(["all", "online", "manual"]).default("all"),
+  type: z.enum(["all", "online", "manual", "archived"]).default("all"),
   status: orderStatusSchema.optional(),
   q: z.string().trim().max(80).optional(),
   limit: z.coerce.number().int().positive().max(200).default(100),

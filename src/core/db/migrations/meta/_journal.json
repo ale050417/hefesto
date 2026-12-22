@@ -659,6 +659,13 @@
       "when": 1797292800000,
       "tag": "0093_product_patches",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1797379200000,
+      "tag": "0094_manual_sale_confirmed_at",
+      "breakpoints": true
     }
   ]
 }

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { CONSULTAS_TOPIC } from "@/core/realtime/topics";
+import { openNovedades } from "@/features/novedades/components/novedades-guide";
 import { useRealtimePing } from "@/hooks/use-realtime-ping";
 import { cn } from "@/lib/utils";
 import { BrandMark } from "./brand-mark";
@@ -519,6 +520,16 @@ export function Sidebar({
         ))}
       </nav>
 
+      <button
+        type="button"
+        className="text-dim hover:text-fg px-3 py-1.5 text-left text-[12px]"
+        onClick={() => {
+          onNavigate?.();
+          openNovedades();
+        }}
+      >
+        Qué hay de nuevo
+      </button>
       {user ? (
         <div className="nav-user" title={user.name}>
           <span className="nav-user-avatar" aria-hidden>

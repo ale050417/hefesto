@@ -7,6 +7,7 @@ import '../../core/theme/app_theme.dart';
 import 'admin_modules.dart';
 import 'admin_widgets.dart';
 import 'notificaciones/notifications_api.dart';
+import 'novedades/novedades.dart';
 
 /// "Más": todos los módulos del panel, agrupados como en el menú de la web y
 /// filtrados por los permisos de quien entró.
@@ -65,6 +66,22 @@ class AdminMoreScreen extends ConsumerWidget {
               onTap: () => context.push(notificationsRoute),
             ),
           ),
+          if (me != null) ...[
+            const SizedBox(height: 10),
+            AdminCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(Icons.auto_awesome_rounded, color: Brand.gold),
+                title: const Text('Qué hay de nuevo', style: TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text(
+                  'Lo último que se agregó y cómo se usa',
+                  style: TextStyle(color: c.textDim, fontSize: 12),
+                ),
+                trailing: Icon(Icons.chevron_right_rounded, color: c.textFaint),
+                onTap: () => openNovedades(context, me),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           AdminCard(
             padding: EdgeInsets.zero,

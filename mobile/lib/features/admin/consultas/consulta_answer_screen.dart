@@ -370,6 +370,9 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
                     style: TextStyle(fontSize: 12, height: 1.35, color: c.textFaint),
                   ),
                   const SizedBox(height: 16),
+                  // Antes del precio, como sale en el mensaje (Agustín, 2026-12-17).
+                  textField(_note, 'Nota', 'note', hint: 'Aclaración: sale antes del precio', max: 1000, lines: 2),
+                  const SizedBox(height: 16),
                   if (qty > 1) ...[
                     Wrap(
                       spacing: 8,
@@ -483,8 +486,6 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
                   textField(_dimensions, 'Medidas', 'dimensions', hint: 'Ej: 12 × 8 × 5 cm'),
                   const SizedBox(height: 14),
                   textField(_colors, 'Colores', 'colors', hint: 'Ej: negro, blanco, rojo'),
-                  const SizedBox(height: 14),
-                  textField(_note, 'Nota', 'note', hint: 'Algo más que tenga que saber el cliente', max: 1000, lines: 2),
                   const SizedBox(height: 18),
                   const SectionLabel('Mensaje para el cliente'),
                   const SizedBox(height: 10),

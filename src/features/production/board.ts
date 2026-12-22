@@ -1,3 +1,4 @@
+import { isArchivedSale } from "@/features/orders/archive";
 import type { OrderListItem, OrderStatus } from "@/features/orders/types";
 
 /**
@@ -30,6 +31,8 @@ export type BoardManualSale = {
   customerName: string;
   total: string;
   saleDate: Date;
+  /** Cuándo se cargó (decide si pasa al archivo). */
+  createdAt: Date;
 };
 
 export type BoardCard = {
@@ -45,7 +48,7 @@ export type BoardCard = {
 
 /**
  * Arma las cards del tablero (online + manual) y oculta las entregadas hace más
- * de un día. `now` es parámetro (y no `Date.now()` adentro del render) para que
+ * de un día y las archivadas (más de 30 días sin pagar). `now` es parámetro (y no `Date.now()` adentro del render) para que
  * sea pura y testeable.
  */
 export function buildBoardOrders(
@@ -59,7 +62,9 @@ export function buildBoardOrders(
       now - deliveredSince.getTime() < DELIVERED_HIDE_MS);
 
   const online: BoardCard[] = items
-    .filter((o) => stillOnBoard(o.status, o.updatedAt))
+    .filter(
+      (o) => stillOnBoard(o.status, o.updatedAt) && !isArchivedSale(o, now),
+    )
     .map((o) => ({
       id: o.id,
       source: "online",
@@ -70,7 +75,9 @@ export function buildBoardOrders(
       createdAt: o.createdAt,
     }));
   const manual: BoardCard[] = sales
-    .filter((s) => stillOnBoard(s.status, s.saleDate))
+    .filter(
+      (s) => stillOnBoard(s.status, s.saleDate) && !isArchivedSale(s, now),
+    )
     .map((s) => ({
       id: s.id,
       source: "manual",

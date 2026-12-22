@@ -22,6 +22,7 @@ export type AdminNotificationKind =
   | "low_stock"
   | "fix"
   | "calc_preset"
+  | "delay"
   | "other";
 
 type KindDef = {
@@ -88,6 +89,13 @@ export const ADMIN_NOTIFICATION_KINDS: KindDef[] = [
     label: "Tipos nuevos en la calculadora",
     description: "Cuando alguien crea un tipo de producto para cotizar.",
     adminOnly: true,
+  },
+  {
+    key: "delay",
+    label: "Recordatorios de demora",
+    description:
+      "Una vez por día, los presupuestos sin responder y los pedidos pagados sin terminar.",
+    module: "consultas",
   },
   {
     key: "other",

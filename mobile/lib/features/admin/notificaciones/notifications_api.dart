@@ -51,8 +51,8 @@ class NotificationsState {
 }
 
 /// Estado de las notificaciones. No pide nada por su cuenta: lo actualizan
-/// `NotificationsPoller` (al entrar al panel, cada minuto y al volver a la
-/// app) y la pantalla de notificaciones. Así la campana se puede dibujar en
+/// `NotificationsPoller` (al entrar al panel, cuando llega un aviso y al
+/// volver a la app) y la pantalla de notificaciones. Así la campana se puede dibujar en
 /// cualquier barra sin disparar pedidos al servidor.
 class NotificationsController extends Notifier<NotificationsState> {
   /// Sube con cada pedido o cambio local: una respuesta vieja que llega tarde

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { can, isAdmin, requirePermissionPage } from "@/core/auth/permissions";
 import { getCurrentUser } from "@/core/auth/session";
 import { DegradedNotice } from "@/components/shared/degraded-notice";
+import { isArchivedSale } from "@/features/orders/archive";
 import { listOrdersAdmin } from "@/features/orders/services/orderAdminService";
 import { listManualSales } from "@/features/orders/services/manualSaleService";
 import { listProfitShares } from "@/features/earnings/service";
@@ -140,6 +141,7 @@ export default async function PedidosAdminPage() {
         status: o.status,
         total: o.total,
         colors: saleColors[o.id] ?? [],
+        archived: isArchivedSale(o),
       }),
     ),
     ...manual.map(
@@ -153,6 +155,7 @@ export default async function PedidosAdminPage() {
         status: s.status,
         total: Number(s.total),
         colors: saleColors[s.id] ?? [],
+        archived: isArchivedSale(s),
         // Para el editor de venta manual (números): detalle, categoría y costo.
         detail: s.detail,
         category: s.category,
@@ -170,6 +173,8 @@ export default async function PedidosAdminPage() {
     ),
   ].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
+  const archived = items.filter((i) => i.archived).length;
+
   return (
     <div>
       <DegradedNotice sources={degraded} />
@@ -177,7 +182,10 @@ export default async function PedidosAdminPage() {
         <div>
           <div className="eyebrow">Operación</div>
           <h1 className="page-title">Pedidos</h1>
-          <div className="page-sub">{items.length} ventas en total</div>
+          <div className="page-sub">
+            {items.length - archived} ventas en total
+            {archived > 0 ? ` · ${archived} archivadas` : ""}
+          </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link href="/admin/pedidos/importar" className="btn btn-secondary">

@@ -99,6 +99,30 @@ void main() {
     expect(asked, [(type: 'all', status: null, q: '')]);
   });
 
+  testWidgets('"Archivados": pide solo lo archivado, en todos los meses, y al salir vuelve al mes actual', (tester) async {
+    final old = _row('viejo', '2026-08-01T15:00:00.000Z', 'pending_payment', source: 'manual');
+    await open(
+      tester,
+      'ventas_archivados',
+      server: (f) => SalesPage.fromJson(f.type == 'archived'
+          ? {'total': 1, 'items': [old]}
+          : {'total': _rows.length, 'items': _rows}),
+    );
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Archivados'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Archivados'));
+    await settle(tester);
+    expect(asked.last, (type: 'archived', status: null, q: ''));
+    expect(selected(tester, 'Todos los meses'), isTrue);
+    expect(find.text('1 venta'), findsOneWidget);
+    expect(find.textContaining('No se borran'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Mostrador'));
+    await settle(tester);
+    expect(selected(tester, 'Octubre 2026'), isTrue);
+    expect(find.textContaining('No se borran'), findsNothing);
+  });
+
   testWidgets('el "hoy" manda: a la 1 de la mañana UTC del día 1 todavía es el mes anterior', (tester) async {
     await open(tester, 'ventas_mes_borde', now: DateTime.utc(2026, 11, 1, 1));
     expect(selected(tester, 'Octubre 2026'), isTrue);

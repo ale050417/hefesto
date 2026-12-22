@@ -10,6 +10,7 @@ import {
   orders,
   pointTransactions,
 } from "@/core/db/schema";
+import { ARCHIVE_AFTER_DAYS } from "./archive";
 import type {
   NewOrder,
   NewOrderItem,
@@ -317,13 +318,18 @@ export async function deleteOrder(
   });
 }
 
-/** Conteo de pedidos por estado (para los chips del panel). */
+/** Fuera del archivo (mismo criterio que `isArchivedSale`). */
+const notArchived = (t: typeof orders | typeof manualSales) =>
+  sql`not (${t.status} = 'pending_payment' and ${t.createdAt} < now() - ${sql.raw(`interval '${ARCHIVE_AFTER_DAYS} days'`)})`;
+
+/** Conteo de pedidos por estado, sin los archivados (chips del panel). */
 export async function countOrdersByStatus(
   database: Database = db,
 ): Promise<Record<string, number>> {
   const rows = await database
     .select({ status: orders.status, count: sql<number>`count(*)::int` })
     .from(orders)
+    .where(notArchived(orders))
     .groupBy(orders.status);
   const map: Record<string, number> = {};
   for (const r of rows) map[r.status] = r.count;
@@ -346,6 +352,7 @@ export async function countAllSalesByStatus(
         count: sql<number>`count(*)::int`,
       })
       .from(manualSales)
+      .where(notArchived(manualSales))
       .groupBy(manualSales.status),
   ]);
   const map: Record<string, number> = { ...online };

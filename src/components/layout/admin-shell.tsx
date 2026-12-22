@@ -14,6 +14,7 @@ import { BrandMark } from "./brand-mark";
 import { ThemeSwitcher } from "./theme-switcher";
 import { AdminNotificationBell } from "@/features/notifications/components/admin-notification-bell";
 import { PushInvite } from "@/features/notifications/components/push-invite";
+import { NovedadesGuide } from "@/features/novedades/components/novedades-guide";
 import { AssistantWidget } from "@/features/assistant/components/assistant-widget";
 import { CommandPalette, openPalette } from "./command-palette";
 import { cn } from "@/lib/utils";
@@ -73,7 +74,7 @@ export function AdminShell({
   /** Logo del negocio (Config → Negocio): el MISMO que la tienda. */
   logoUrl?: string | null;
   /** Quién está usando el panel (pie del menú lateral). */
-  user?: { name: string; role: string } | null;
+  user?: { id: string; name: string; role: string } | null;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -232,6 +233,9 @@ export function AdminShell({
           {children}
         </main>
       </div>
+
+      {/* Guía de lo último que se agregó: se abre sola una vez. */}
+      {user ? <NovedadesGuide userId={user.id} /> : null}
 
       {/* Buscador global Ctrl+K */}
       <CommandPalette perms={perms} />

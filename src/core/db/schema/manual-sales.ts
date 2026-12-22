@@ -50,6 +50,9 @@ export const manualSales = pgTable(
     profit: numeric("profit", { precision: 12, scale: 2 }),
     paymentMethod: paymentMethod("payment_method").notNull(),
     status: orderStatus("status").notNull().default("delivered"),
+    // Cuándo se confirmó el pago (0094): de ahí se cuenta la demora en taller.
+    // Null en pendientes y en ventas anteriores a la columna.
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
     // Reparto de la ganancia de ESTA venta (foto del momento): [{nombre, pct}].
     // Si es null, se divide por los socios actuales (ver earnings).
     profitSplit:

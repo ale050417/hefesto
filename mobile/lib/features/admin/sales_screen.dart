@@ -123,6 +123,16 @@ class _AdminSalesScreenState extends ConsumerState<AdminSalesScreen> {
     }
   }
 
+  /// Tienda, mostrador o el archivo. Lo archivado es viejo: al entrar se ven
+  /// todos los meses, y al salir se vuelve al actual.
+  void _setType(String type) => setState(() {
+        if ((type == 'archived') != (_type == 'archived')) {
+          _month = type == 'archived' ? null : _currentMonth;
+          _status = SaleStatusFilter.all;
+        }
+        _type = type;
+      });
+
   void _step(int delta) => setState(() => _month = stepMonth(_month ?? _currentMonth, delta));
 
   /// "Ver" del aviso de atrasadas: todos los meses + lo que sigue sin cerrar.
@@ -296,6 +306,8 @@ class _AdminSalesScreenState extends ConsumerState<AdminSalesScreen> {
                 ('all', 'Todas', Icons.apps_rounded),
                 ('online', 'Tienda', Icons.shopping_bag_outlined),
                 ('manual', 'Mostrador', Icons.point_of_sale_rounded),
+                // Más de 30 días sin pagar (pedido de Ale, 2026-12-21).
+                ('archived', 'Archivados', Icons.inventory_2_outlined),
               ]) ...[
                 ChoiceChip(
                   avatar: Icon(
@@ -305,13 +317,22 @@ class _AdminSalesScreenState extends ConsumerState<AdminSalesScreen> {
                   ),
                   label: Text(t.$2),
                   selected: _type == t.$1,
-                  onSelected: (_) => setState(() => _type = t.$1),
+                  onSelected: (_) => _setType(t.$1),
                 ),
                 const SizedBox(width: 8),
               ],
             ],
           ),
         ),
+        if (_type == 'archived')
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 2),
+            child: Text(
+              'Pedidos con más de 30 días sin confirmar el pago. No se borran: '
+              'si el cliente paga, confirmalo y vuelve a la lista.',
+              style: TextStyle(fontSize: 12.5, color: c.textDim, height: 1.35),
+            ),
+          ),
         const SizedBox(height: 8),
         // Mes: flechas para ir mes a mes (así también se llega a otro año) y
         // "Todos los meses" para ver todo.

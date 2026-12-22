@@ -17,6 +17,8 @@ export const notifications = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     // Destinatario: 'customer' (por cliente) | 'admin' (broadcast al staff).
     audience: text("audience").notNull().default("customer"),
+    // En un aviso del panel ('admin'), si viene, es para ESA persona del equipo
+    // y no para todos (recordatorios de demora, 2026-12-21).
     customerId: uuid("customer_id").references(() => profiles.id, {
       onDelete: "cascade",
     }),

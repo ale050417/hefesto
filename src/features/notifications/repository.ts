@@ -70,13 +70,15 @@ const kindExpr = sql<string>`coalesce(${notifications.kind}, 'other')`;
 
 /**
  * Avisos del panel para UNA persona: solo los tipos que le llegan (`kinds`) y
- * sin los que generó ella misma.
+ * sin los que generó ella misma ni los que son para otra persona.
  */
 function adminScope(kinds: readonly string[], userId: string) {
   return and(
     eq(notifications.audience, "admin"),
     inArray(kindExpr, [...kinds]),
     or(isNull(notifications.actorId), ne(notifications.actorId, userId)),
+    // Con destinatario, es solo para esa persona; sin él, para todo el equipo.
+    or(isNull(notifications.customerId), eq(notifications.customerId, userId)),
   );
 }
 

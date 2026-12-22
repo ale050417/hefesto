@@ -25,6 +25,11 @@ export function PermsProvider({
   );
 }
 
+/** Todos los permisos, para filtrar listas (guía de novedades). */
+export function usePerms(): AllPerms {
+  return useContext(PermsContext);
+}
+
 type Action = "ver" | "crear" | "editar" | "eliminar";
 
 /** ¿El usuario puede `action` en `module`? Para gatear botones/controles. */

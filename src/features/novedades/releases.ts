@@ -1,0 +1,75 @@
+/**
+ * Guía de "Qué hay de nuevo" del panel (pedido de Ale, 2026-12-21: "lo nuevo
+ * que se agrega siempre deja una guía para que cuando abran por primera vez
+ * sepan qué se agregó"). Se abre sola una vez por persona y dispositivo.
+ *
+ * CADA VEZ que se sube algo que el equipo va a notar: sumar una entrada ARRIBA
+ * de todo, con un `id` nuevo, y la misma en la app
+ * (mobile/lib/features/admin/novedades/novedades.dart).
+ */
+export type NovedadStep = {
+  title: string;
+  /** Qué es y cómo se usa, en pocas palabras. */
+  body: string;
+  /** Pantalla donde se ve. */
+  href?: string;
+  /** Solo se le muestra a quien tiene este permiso. */
+  perm?: [module: string, action: "ver" | "crear" | "editar" | "eliminar"];
+};
+
+export type Release = { id: string; steps: NovedadStep[] };
+
+/** De la más nueva a la más vieja. */
+export const RELEASES: Release[] = [
+  {
+    id: "2026-12-21",
+    steps: [
+      {
+        title: "Reenviá los videos por WhatsApp",
+        body: "En el chat de una consulta, cada video tiene su botón. En el celular, «Reenviar video» abre el menú para elegir WhatsApp. En la compu, «Descargar video» lo baja y lo arrastrás al chat.",
+        href: "/admin/consultas",
+        perm: ["consultas", "ver"],
+      },
+      {
+        title: "Pedidos archivados",
+        body: "Los pedidos con más de 30 días sin confirmar el pago salen de la lista y quedan en «Archivados». No se borra nada: si el cliente paga, confirmalo ahí y vuelve solo.",
+        href: "/admin/pedidos",
+        perm: ["pedidos", "ver"],
+      },
+      {
+        title: "Recordatorios de demora",
+        body: "Una vez por día, quien cotiza recibe un aviso y un correo si hay presupuestos sin responder o pedidos pagados sin terminar hace más de un día. Un pedido deja de contar cuando lo pasás a «Listo».",
+        href: "/admin/produccion",
+        perm: ["consultas", "editar"],
+      },
+      {
+        title: "Varios productos en una cotización",
+        body: "Si el cliente pide más de una cosa, tocá «+ Agregar otro producto» debajo del precio. Sale un solo mensaje con todos los precios y el total.",
+        href: "/admin/consultas",
+        perm: ["consultas", "editar"],
+      },
+      {
+        title: "La aclaración ahora se ve primero",
+        body: "En la cotización, las aclaraciones van antes del precio y con signos de exclamación, para que el cliente no las pase por alto.",
+        href: "/admin/consultas",
+        perm: ["consultas", "ver"],
+      },
+    ],
+  },
+];
+
+/**
+ * Pasos para mostrar: todo lo posterior a la última guía vista. Quien nunca vio
+ * ninguna recibe solo la última, no la historia entera.
+ */
+export function pendingSteps(
+  releases: Release[],
+  seenId: string | null,
+  can: (module: string, action: string) => boolean,
+): NovedadStep[] {
+  const seen = releases.findIndex((r) => r.id === seenId);
+  const fresh = seen === -1 ? releases.slice(0, 1) : releases.slice(0, seen);
+  return fresh
+    .flatMap((r) => r.steps)
+    .filter((s) => !s.perm || can(s.perm[0], s.perm[1]));
+}

@@ -41,6 +41,7 @@ export default async function AdminLayout({
         perms={verMap}
         logoUrl={brand?.logoUrl ?? null}
         user={{
+          id: user.id,
           name: user.profile?.fullName?.trim() || user.email || "Equipo",
           role: user.profile?.role ?? "operator",
         }}

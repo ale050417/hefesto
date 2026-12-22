@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { consultaTopic } from "@/core/realtime/topics";
+import { ShareVideoButton } from "@/components/shared/share-video-button";
 import { useRealtimePing } from "@/hooks/use-realtime-ping";
 import { compressImageToWebp } from "@/lib/image-compress";
 import { cn } from "@/lib/utils";
@@ -359,13 +360,16 @@ export function InquiryChat({
                     </button>
                   ) : null}
                   {m.video ? (
-                    <video
-                      controls
-                      playsInline
-                      preload="metadata"
-                      src={m.video}
-                      className="max-h-64 w-auto max-w-full rounded-lg"
-                    />
+                    <>
+                      <video
+                        controls
+                        playsInline
+                        preload="metadata"
+                        src={m.video}
+                        className="max-h-64 w-auto max-w-full rounded-lg"
+                      />
+                      <ShareVideoButton url={m.video} className="self-start" />
+                    </>
                   ) : null}
                   {m.audio ? (
                     <audio

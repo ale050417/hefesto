@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/audio/voice.dart';
 import '../../../core/providers.dart';
+import '../../../core/share/share_video.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/file_attach.dart';
@@ -502,7 +503,14 @@ class _ConsultaChatScreenState extends ConsumerState<ConsultaChatScreen> {
                 ),
               ),
         audio: m.video != null
-            ? ChatVideoTile(key: ValueKey('video-${m.id}'), url: m.video!, size: _photoSize)
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ChatVideoTile(key: ValueKey('video-${m.id}'), url: m.video!, size: _photoSize),
+                  ShareVideoButton(key: ValueKey('share-video-${m.id}'), url: m.video!),
+                ],
+              )
             : m.audio == null
                 ? null
                 : VoiceClip(key: ValueKey('voice-${m.id}'), source: m.audio!),

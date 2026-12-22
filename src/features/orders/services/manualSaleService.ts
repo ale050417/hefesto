@@ -275,6 +275,7 @@ export function toManualSaleRow(
     profit: input.profit != null ? input.profit.toFixed(2) : null,
     paymentMethod: input.paymentMethod,
     status: input.status,
+    confirmedAt: REVENUE_STATUSES.includes(input.status) ? new Date() : null,
     // Reparto de esta venta (solo partes con % > 0). Null = dividir por socios actuales.
     profitSplit:
       input.profitSplit && input.profitSplit.length > 0
@@ -571,6 +572,10 @@ export async function updateManualSaleStatus(
     .update(manualSales)
     .set({
       status,
+      // Entra a taller: desde acá se cuenta la demora (recordatorios).
+      ...(stockActionForTransition(sale.status, status) === "deduct"
+        ? { confirmedAt: new Date() }
+        : {}),
       // Motivo al cancelar/reembolsar (opcional); en otras transiciones no toca.
       ...((status === "cancelled" || status === "refunded") && reason
         ? { cancelReason: reason }
@@ -604,7 +609,7 @@ export async function updateManualSaleStatus(
       // el reintento descuente (si no, "ya está confirmada" y nunca descuenta).
       await db
         .update(manualSales)
-        .set({ status: sale.status })
+        .set({ status: sale.status, confirmedAt: sale.confirmedAt })
         .where(and(eq(manualSales.id, id), eq(manualSales.status, status)));
       throw error;
     }

@@ -15,6 +15,12 @@ export const PING_EVENT = "changed";
 /** Cambió algo de la lista de consultas (nueva, cotizada, mensaje, estado…). */
 export const CONSULTAS_TOPIC = "hefesto-consultas";
 
+/**
+ * Entró un aviso nuevo a la campana del panel. Lo escucha la app (la web se
+ * entera por la tabla `notifications`).
+ */
+export const AVISOS_TOPIC = "hefesto-avisos";
+
 /** Llegó un mensaje al chat de UNA consulta. */
 export function consultaTopic(inquiryId: string): string {
   return `hefesto-consulta-${inquiryId}`;

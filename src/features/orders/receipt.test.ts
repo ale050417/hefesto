@@ -81,6 +81,7 @@ function venta(over: Partial<ManualSaleForReceipt> = {}): ManualSaleForReceipt {
     saleDate: d("2026-09-20T15:00:00Z"),
     customerName: "María López",
     detail: "Dumpling",
+    confirmedAt: null,
     cancelReason: null,
     category: "Decoración",
     productId: null,

@@ -18,6 +18,7 @@ import { DeleteOrderButton } from "./order-actions";
 import { DeleteManualSaleButton } from "./delete-manual-sale-button";
 import { ManualSaleStatusSelect } from "./manual-sale-status-select";
 import { OrderStatusSelect } from "./order-status-select";
+import { ARCHIVE_AFTER_DAYS } from "../archive";
 import { saleMatches } from "../sale-search";
 import {
   SALES_TIME_ZONE,
@@ -46,6 +47,8 @@ export type UnifiedSale = {
   status: OrderStatus;
   total: number;
   colors: string[];
+  /** Más de 30 días sin pagar: solo se ve en "Archivados". */
+  archived?: boolean;
   // Solo ventas manuales: para editar los números desde el tablero.
   detail?: string | null;
   category?: string | null;
@@ -100,6 +103,8 @@ export function OrdersBoard({
 }) {
   const [tipo, setTipo] = useState<Tipo>("todo");
   const [status, setStatus] = useState<StatusFilter>("all");
+  /** ¿Se está mirando el archivo? (pedido de Ale, 2026-12-21) */
+  const [archivo, setArchivo] = useState(false);
   /** Mes que se está mirando (pedido de Agustín, 2026-11-17). Arranca SIEMPRE
    *  en el mes actual: el tablero no recuerda filtros entre visitas. */
   const [month, setMonth] = useState<MonthKey | "all">(currentMonth);
@@ -116,9 +121,33 @@ export function OrdersBoard({
   // con lo buscado en el mes elegido (y no un número que no se corresponde con
   // la lista de abajo).
   const byTipo = useMemo(
-    () => items.filter((o) => tipo === "todo" || o.source === tipo),
-    [items, tipo],
+    () =>
+      items.filter(
+        (o) =>
+          !!o.archived === archivo && (tipo === "todo" || o.source === tipo),
+      ),
+    [items, tipo, archivo],
   );
+  const archivados = useMemo(
+    () => items.filter((o) => o.archived).length,
+    [items],
+  );
+  // Buscar a alguien y que "no esté" porque quedó archivado: se avisa.
+  const archivadosQ = useMemo(
+    () =>
+      archivo || !q.trim()
+        ? 0
+        : items.filter((o) => o.archived && saleMatches(o, q)).length,
+    [items, archivo, q],
+  );
+  const verArchivo = (on: boolean) => {
+    setArchivo(on);
+    // Lo archivado es viejo: con un mes puesto no se vería nada.
+    setMonth(on ? "all" : currentMonth);
+    setStatus("all");
+    // Lo tildado en una vista no se borra por sorpresa desde la otra.
+    setElegidas(new Set());
+  };
   const byQuery = useMemo(
     () => byTipo.filter((o) => saleMatches(o, q)),
     [byTipo, q],
@@ -351,7 +380,23 @@ export function OrdersBoard({
                 : "Ventas manuales"}
           </button>
         ))}
+        {archivados > 0 || archivo ? (
+          <button
+            type="button"
+            className={cn("chip", archivo && "active")}
+            aria-pressed={archivo}
+            onClick={() => verArchivo(!archivo)}
+          >
+            Archivados <b className="opacity-60">{archivados}</b>
+          </button>
+        ) : null}
       </div>
+      {archivo ? (
+        <p className="text-dim text-[13px]">
+          Pedidos con más de {ARCHIVE_AFTER_DAYS} días sin confirmar el pago. No
+          se borran: si el cliente paga, confirmalo acá y vuelve a la lista.
+        </p>
+      ) : null}
 
       {/* Mes (pedido de Agustín, 2026-11-17): flechas para ir mes a mes (así
           también se llega a otro año) y "Todos los meses" para ver todo. */}
@@ -449,6 +494,15 @@ export function OrdersBoard({
             onClick={() => setMonth("all")}
           >
             +{enOtrosMeses} en otros meses · Ver
+          </button>
+        ) : null}
+        {archivadosQ > 0 ? (
+          <button
+            type="button"
+            className="text-primary text-[12.5px] hover:underline"
+            onClick={() => verArchivo(true)}
+          >
+            +{archivadosQ} en Archivados · Ver
           </button>
         ) : null}
       </div>

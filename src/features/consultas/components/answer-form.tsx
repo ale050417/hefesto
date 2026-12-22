@@ -231,6 +231,19 @@ export function AnswerForm({
         <ProductPicker products={products} onPick={applyProduct} />
       ) : null}
 
+      <div className="field">
+        <label htmlFor="ans-note">Aclaración para el cliente (opcional)</label>
+        <textarea
+          id="ans-note"
+          className="textarea"
+          rows={2}
+          maxLength={1000}
+          placeholder="Sale antes del precio, bien a la vista"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+        />
+      </div>
+
       <div
         className={`field ${errors.unitPrice || errors.calc ? "invalid" : ""}`}
       >
@@ -381,18 +394,6 @@ export function AnswerForm({
           maxLength={300}
           placeholder="Ej.: Blanco, Negro"
           onChange={(e) => setColors(e.target.value)}
-        />
-      </div>
-
-      <div className="field">
-        <label htmlFor="ans-note">Aclaración para el cliente (opcional)</label>
-        <textarea
-          id="ans-note"
-          className="textarea"
-          rows={2}
-          maxLength={1000}
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
         />
       </div>
 

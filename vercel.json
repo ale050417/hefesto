@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/banners",
       "schedule": "0 12 */10 * *"
+    },
+    {
+      "path": "/api/cron/recordatorios",
+      "schedule": "0 12 * * *"
     }
   ]
 }

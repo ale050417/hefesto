@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hefesto/core/api/api_client.dart';
 import 'package:hefesto/core/audio/voice.dart';
+import 'package:hefesto/core/share/share_video.dart';
 import 'package:hefesto/core/widgets/common.dart' show GoldButton, NetImage;
 import 'package:hefesto/core/widgets/photo_gallery.dart';
 import 'package:hefesto/core/widgets/photo_picker.dart';
@@ -562,6 +563,33 @@ void main() {
       await settle(tester, 2);
       expect(find.text('No se pudo reproducir'), findsOneWidget);
       expect(find.text('Escuchá esto'), findsOneWidget);
+    });
+
+    testWidgets('un video recibido se puede reenviar; si falla avisa', (tester) async {
+      const url = 'https://cdn.test/consultas/c1/chat/pieza.mp4';
+      final asked = <String>[];
+      var ok = true;
+      debugShareVideoOverride = (u) async {
+        asked.add(u);
+        return ok;
+      };
+      addTearDown(() => debugShareVideoOverride = null);
+      await openChat(tester, 'chat_video', chat: [
+        {...chatMessageJson('v1', author: 'Agustín', body: ''), 'video': url},
+      ]);
+      await tester.tap(find.text('Reenviar'));
+      await settle(tester);
+      expect(asked, [url]);
+      expect(find.text('No se pudo compartir el video.'), findsNothing);
+      ok = false;
+      await tester.tap(find.text('Reenviar'));
+      await settle(tester);
+      expect(find.text('No se pudo compartir el video.'), findsOneWidget);
+    });
+
+    test('nombre del video que se reenvía', () {
+      expect(videoFileName('https://cdn.test/a/b/pieza.MOV?x=1'), 'pieza.MOV');
+      expect(videoFileName('https://cdn.test/a/b/pieza'), 'video.mp4');
     });
 
     test('el modelo lee el audio del mensaje', () {

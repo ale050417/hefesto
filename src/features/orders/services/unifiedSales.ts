@@ -1,5 +1,6 @@
 import { listOrdersAdmin } from "./orderAdminService";
 import { listManualSales } from "./manualSaleService";
+import { isArchivedSale } from "../archive";
 import type { OrderStatus } from "../types";
 
 /**
@@ -22,12 +23,16 @@ export type UnifiedSaleRow = {
 };
 
 export async function listUnifiedSales(opts: {
-  type?: "all" | "online" | "manual";
+  /** "archived" = SOLO las archivadas; el resto nunca las incluye. */
+  type?: "all" | "online" | "manual" | "archived";
   status?: OrderStatus;
   q?: string;
   limit?: number;
 }): Promise<{ items: UnifiedSaleRow[]; total: number }> {
   const type = opts.type ?? "all";
+  const now = Date.now();
+  const inView = (s: { status: OrderStatus; createdAt: Date }) =>
+    isArchivedSale(s, now) === (type === "archived");
   const [online, manual] = await Promise.all([
     type === "manual"
       ? Promise.resolve([])
@@ -36,7 +41,7 @@ export async function listUnifiedSales(opts: {
   ]);
 
   let rows: UnifiedSaleRow[] = [
-    ...online.map(
+    ...online.filter(inView).map(
       (o): UnifiedSaleRow => ({
         id: o.id,
         source: "online",
@@ -49,7 +54,7 @@ export async function listUnifiedSales(opts: {
         total: o.total,
       }),
     ),
-    ...manual.map(
+    ...manual.filter(inView).map(
       (s): UnifiedSaleRow => ({
         id: s.id,
         source: "manual",

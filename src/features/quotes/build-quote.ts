@@ -12,6 +12,10 @@
  *   📐 DIMENSIONES APROXIMADAS
  *   * Ancho: 5cm x 4cm
  *
+ *   ❗ ¡IMPORTANTE! ACLARACIÓN ❗
+ *
+ *   📌 Las dimensiones y el precio indicados corresponden a la cotización…
+ *
  *   💰 PRECIO
  *   * Precio (Por unidad): $ 2.500 c/u
  *   * Precio (A partir de 10 unidades): $ 1.200 c/u
@@ -21,10 +25,6 @@
  *
  *   💸 SEÑA: 50%
  *   La seña es necesaria para confirmar el encargo y comenzar con el trabajo.
- *
- *   📝 ACLARACIÓN:
- *
- *   📌 Las dimensiones y el precio indicados corresponden a la cotización…
  */
 
 export type QuotePrice = {
@@ -48,7 +48,7 @@ export type QuoteDraft = {
   depositText: string;
   /** Aclaraciones: cada una sale con 📌. */
   notes: string[];
-  /** Texto libre al final (opcional). */
+  /** Texto libre al final de la aclaración (opcional). */
   extra?: string;
   /** Cantidad de piezas (1 si no se indica). Solo cambia el rótulo del total. */
   quantity?: number;
@@ -148,6 +148,23 @@ export function buildQuoteText(
     for (const d of dims) out.push(`* ${d}`);
   }
 
+  // Antes del precio y llamativa: al final los clientes la pasaban por alto
+  // (sugerencia de Agustín, 2026-12-17).
+  const notes = draft.notes.map(clean).filter(Boolean);
+  const extra = (draft.extra ?? "").trim();
+  if (notes.length > 0 || extra) {
+    out.push("");
+    out.push("❗ ¡IMPORTANTE! ACLARACIÓN ❗");
+    for (const n of notes) {
+      out.push("");
+      out.push(`📌 ${n}`);
+    }
+    if (extra) {
+      out.push("");
+      out.push(extra);
+    }
+  }
+
   const depositOn = draft.depositPct != null && draft.depositPct > 0;
   const total =
     draft.total != null && draft.total > 0 ? Math.round(draft.total) : null;
@@ -188,21 +205,6 @@ export function buildQuoteText(
     }
     const t = clean(draft.depositText);
     if (t) out.push(t);
-  }
-
-  const notes = draft.notes.map(clean).filter(Boolean);
-  const extra = (draft.extra ?? "").trim();
-  if (notes.length > 0 || extra) {
-    out.push("");
-    out.push("📝 ACLARACIÓN:");
-    for (const n of notes) {
-      out.push("");
-      out.push(`📌 ${n}`);
-    }
-    if (extra) {
-      out.push("");
-      out.push(extra);
-    }
   }
 
   return out.join("\n");

@@ -4,5 +4,8 @@
 /// sesión y los permisos de siempre.
 const pingEvent = 'changed';
 
+/// Entró un aviso nuevo a la campana del panel.
+const avisosTopic = 'hefesto-avisos';
+
 /// Llegó un mensaje al chat de una consulta.
 String consultaTopic(String inquiryId) => 'hefesto-consulta-$inquiryId';

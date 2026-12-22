@@ -11,6 +11,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:video_player/video_player.dart';
 
+import '../share/share_video.dart';
+
 /// Lo mismo que el servidor (`MAX_CHAT_VIDEO_SECONDS` / `MAX_CHAT_VIDEO_BYTES`).
 const maxChatVideoSeconds = 30;
 const maxChatVideoBytes = 50 * 1024 * 1024;
@@ -134,7 +136,9 @@ class _ChatVideoScreenState extends State<ChatVideoScreen> {
     final ready = _c.value.isInitialized;
     return Scaffold(
       backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('Video')),
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('Video'), actions: [
+        ShareVideoButton(url: widget.url, compact: true),
+      ]),
       body: Center(
         child: _failed
             ? const Text('No se pudo reproducir el video.', style: TextStyle(color: Colors.white))
