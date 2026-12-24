@@ -22,11 +22,26 @@ export type Release = { id: string; steps: NovedadStep[] };
 /** De la más nueva a la más vieja. */
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-24",
+    steps: [
+      {
+        title: "Diseño 3D: ahora hace figuras",
+        body: "Pedile un personaje, un animal o un muñeco, con texto o con una foto. Salen con estilo de juguete de diseño, pensados para imprimir sin soportes. No es un retrato fiel ni una escultura con detalle fino.",
+        href: "/admin/ia/3d",
+      },
+      {
+        title: "Diseño 3D: cada parte con su color",
+        body: "La pieza sale separada por colores, tomados de la foto o de lo que le pidas, usando los filamentos cargados en el taller. Debajo de la vista 3D tocás una parte y le cambiás el color. «Descargar con colores (3MF)» baja un solo archivo para el laminador; también hay un STL por color.",
+        href: "/admin/ia/3d",
+      },
+    ],
+  },
+  {
     id: "2026-12-23",
     steps: [
       {
         title: "Diseño 3D con Opus",
-        body: "Sección nueva en el menú. Describí una pieza con sus medidas o subí una foto, y Opus 5.6 la modela: la girás en 3D, pedís cambios y bajás el STL. Sirve para llaveros, carteles, cajas, soportes y repuestos; no para personajes. Gasta del mismo saldo que el Asistente IA.",
+        body: "Sección nueva en el menú. Describí una pieza con sus medidas o subí una foto, y Opus 5.6 la modela: la girás en 3D, pedís cambios y bajás el STL. Gasta del mismo saldo que el Asistente IA.",
         href: "/admin/ia/3d",
       },
     ],

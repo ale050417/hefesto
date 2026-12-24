@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyChoices,
   designFileName,
+  designSystem,
+  parseParts,
   extractScad,
   isWritingScad,
   stripScad,
@@ -61,5 +64,61 @@ describe("designFileName", () => {
       "llavero-de-sofi-4-cm",
     );
     expect(designFileName("¿¿??")).toBe("pieza");
+  });
+});
+
+const figure = [
+  "// @parte cuerpo | Cuerpo | #F2C230",
+  "//  @parte ojos|Ojos|#111111",
+  "// @parte cuerpo | Repetida | #000000",
+  "// @parte mal | Sin color",
+  'mostrar = "todo";',
+  'module parte(id) { if (mostrar == "todo" || mostrar == id) children(); }',
+  'parte("cuerpo") sphere(10);',
+  'parte("ojos") cube(1);',
+].join("\n");
+
+describe("parseParts", () => {
+  it("lee las partes con su nombre y su color", () => {
+    expect(parseParts(figure)).toEqual([
+      { id: "cuerpo", label: "Cuerpo", hex: "#f2c230" },
+      { id: "ojos", label: "Ojos", hex: "#111111" },
+    ]);
+  });
+  it("sin el interruptor «mostrar» la pieza es un solo cuerpo", () => {
+    expect(parseParts("// @parte a | A | #ffffff\ncube(5);")).toEqual([]);
+    expect(parseParts("cube(5);")).toEqual([]);
+  });
+});
+
+describe("applyChoices", () => {
+  const parts = parseParts(figure);
+  it("pinta con el color elegido a mano", () => {
+    const out = applyChoices(parts, {
+      ojos: { base: "#111111", chosen: "#FF0000" },
+    });
+    expect(out.map((p) => p.hex)).toEqual(["#f2c230", "#ff0000"]);
+  });
+  it("si Opus cambió el color de la parte, manda el nuevo", () => {
+    const out = applyChoices(parts, {
+      ojos: { base: "#222222", chosen: "#ff0000" },
+      cuerpo: { base: "#f2c230", chosen: "no-es-color" },
+    });
+    expect(out.map((p) => p.hex)).toEqual(["#f2c230", "#111111"]);
+  });
+});
+
+describe("designSystem", () => {
+  it("suma los filamentos del taller que tienen tono", () => {
+    const text = designSystem([
+      { name: "Rojo fuego", hex: "#e11d2a" },
+      { name: "Sin tono", hex: "" },
+    ]);
+    expect(text).toContain("- Rojo fuego: #E11D2A");
+    expect(text).not.toContain("Sin tono");
+  });
+  it("sin filamentos no agrega la lista", () => {
+    expect(designSystem()).not.toContain("Filamentos que tiene el taller");
+    expect(designSystem()).toContain("// @parte id | Nombre | #RRGGBB");
   });
 });

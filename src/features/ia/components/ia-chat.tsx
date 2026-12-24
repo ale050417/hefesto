@@ -14,6 +14,7 @@ import {
   fixRequest,
   isWritingScad,
   stripScad,
+  type DesignColor,
 } from "../design";
 import { ModelPreview } from "./model-preview";
 import {
@@ -91,6 +92,7 @@ export function IaChat({
   initialMessages,
   initialModel,
   initialEffort,
+  palette = [],
 }: {
   kind?: IaKind;
   configured: boolean;
@@ -102,6 +104,8 @@ export function IaChat({
   initialMessages: ChatMessageView[];
   initialModel: IaModel;
   initialEffort: IaEffort;
+  /** Diseño 3D: colores de filamento del taller para pintar las partes. */
+  palette?: DesignColor[];
 }) {
   const router = useRouter();
   const design = kind === "design3d";
@@ -387,7 +391,7 @@ export function IaChat({
             }}
           >
             {design
-              ? "Soltá la foto o el boceto de la pieza (hasta 4 MB)"
+              ? "Soltá la foto o el boceto de la pieza o la figura (hasta 4 MB)"
               : "Soltá los archivos para adjuntarlos (hasta 4 MB cada uno)"}
           </div>
         ) : null}
@@ -449,7 +453,7 @@ export function IaChat({
           {messages.length === 0 && !busy ? (
             <div className="text-dim mx-auto max-w-md py-10 text-center text-sm">
               {design
-                ? "Describí la pieza con sus medidas (por ejemplo: «un llavero redondo de 4 cm con el nombre Sofi en relieve») o adjuntá una foto o un boceto. Vas a verla en 3D, pedir cambios y bajar el STL. Sale bien con piezas geométricas: llaveros, carteles, cajas, soportes, repuestos. No sirve para personajes ni figuras."
+                ? "Describí la pieza con sus medidas (por ejemplo: «un llavero redondo de 4 cm con el nombre Sofi en relieve») o adjuntá una foto o un boceto. También hace figuras (personajes, animales, muñecos) con estilo de juguete de diseño. Sale separada por colores: los toma de la foto o de lo que le digas, y después le cambiás el color a cada parte con los filamentos del taller. La ves en 3D, pedís cambios y la bajás lista para imprimir."
                 : "Preguntá lo que quieras. Podés pedir un Excel, un PDF o un documento, adjuntar una foto o un archivo (también arrastrándolo acá), o pedir que busque algo en la web."}
             </div>
           ) : null}
@@ -459,6 +463,8 @@ export function IaChat({
               message={m}
               design={design}
               latest={i === messages.length - 1}
+              palette={palette}
+              chatId={chatId}
               fileName={designFileName(
                 chats.find((c) => c.id === chatId)?.title ??
                   messages.find((x) => x.role === "user")?.body ??
@@ -548,7 +554,7 @@ export function IaChat({
                 : outOfBudget
                   ? `Te quedaste sin saldo. Se renueva el ${dayMonth(current!.renewsOn)}.`
                   : design
-                    ? "Describí la pieza o pedí un cambio…  (Enter envía)"
+                    ? "Describí la pieza o la figura, o pedí un cambio…  (Enter envía)"
                     : "Escribí tu mensaje…  (Enter envía, Shift+Enter baja de línea)"
             }
             aria-label="Mensaje"
@@ -664,6 +670,8 @@ function MessageBubble({
   latest = false,
   fileName = "pieza",
   onFix,
+  palette,
+  chatId = null,
 }: {
   message: ChatMessageView;
   design?: boolean;
@@ -671,6 +679,8 @@ function MessageBubble({
   latest?: boolean;
   fileName?: string;
   onFix?: (error: string) => void;
+  palette?: DesignColor[];
+  chatId?: string | null;
 }) {
   const scad = design && m.role === "assistant" ? extractScad(m.body) : null;
   const body = design && m.role === "assistant" ? stripScad(m.body) : m.body;
@@ -706,6 +716,8 @@ function MessageBubble({
           name={fileName}
           auto={latest}
           onFix={onFix}
+          palette={palette}
+          storageKey={chatId}
         />
       ) : null}
       {m.files.length > 0 ? (

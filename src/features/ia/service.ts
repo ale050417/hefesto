@@ -19,7 +19,8 @@ import {
   type IaModel,
   type UsageTotals,
 } from "./pricing";
-import { DESIGN_SYSTEM } from "./design";
+import { designSystem, type DesignColor } from "./design";
+import { listFilamentCatalog } from "@/features/inventory/repository";
 import * as repo from "./repository";
 
 /**
@@ -31,6 +32,23 @@ import * as repo from "./repository";
  * la consola de Anthropic con su tope mensual: ese tope es el freno de verdad;
  * el saldo de acá es lo que se le muestra a la persona y lo que corta antes.
  */
+
+/**
+ * Colores de filamento del taller con su tono, para Diseño 3D. Si la base no
+ * responde se sigue sin ellos: la pieza sale igual, con colores libres.
+ */
+export async function loadDesignColors(): Promise<DesignColor[]> {
+  try {
+    const rows = await listFilamentCatalog("color");
+    return rows.flatMap((r) =>
+      r.hex && /^#[0-9a-f]{6}$/i.test(r.hex)
+        ? [{ name: r.name, hex: r.hex.toLowerCase() }]
+        : [],
+    );
+  } catch {
+    return [];
+  }
+}
 
 export function isIaConfigured(): boolean {
   return Boolean(env.ANTHROPIC_OPERATOR_API_KEY);
@@ -223,6 +241,9 @@ export async function runTurn(
       );
     }
 
+    // Diseño 3D: Opus elige entre los filamentos que el taller tiene cargados.
+    const shopColors = design ? await loadDesignColors() : [];
+
     const userContent: Beta.BetaContentBlockParam[] = [
       ...input.files.map(fileBlock),
       {
@@ -258,7 +279,7 @@ export async function runTurn(
       const params: Beta.BetaMessageStreamParams = {
         model,
         max_tokens: maxTokensFor(model, available),
-        system: design ? DESIGN_SYSTEM : SYSTEM(dayKeyAr()),
+        system: design ? designSystem(shopColors) : SYSTEM(dayKeyAr()),
         messages,
         // Diseño 3D no usa herramientas: el modelo se arma en el navegador.
         ...(design ? {} : { tools: TOOLS }),

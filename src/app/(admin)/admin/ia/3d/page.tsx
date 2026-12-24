@@ -5,7 +5,11 @@ import { safeLoad } from "@/lib/safe-load";
 import { IaChat, type ChatMessageView } from "@/features/ia/components/ia-chat";
 import { DESIGN_DEFAULT_EFFORT, DEFAULT_MODEL } from "@/features/ia/pricing";
 import * as repo from "@/features/ia/repository";
-import { getBudgetStatus, isIaConfigured } from "@/features/ia/service";
+import {
+  getBudgetStatus,
+  isIaConfigured,
+  loadDesignColors,
+} from "@/features/ia/service";
 import { chatSettings, toMessageView } from "@/features/ia/views";
 
 export const dynamic = "force-dynamic";
@@ -13,7 +17,8 @@ export const metadata = { title: "Diseño 3D" };
 
 /**
  * Diseño 3D (pedido de Ale, 2026-12-23): el equipo describe una pieza o sube
- * una foto y Opus 5.6 la modela; se ve en 3D y se baja el STL. Gasta del mismo
+ * una foto y Opus 5.6 la modela; se ve en 3D y se baja el STL. Desde el
+ * 2026-12-24 también hace figuras y separa la pieza en partes de color. Gasta del mismo
  * saldo de la API que el Asistente IA (los saldos se manejan en esa pantalla).
  */
 export default async function Diseno3dPage({
@@ -24,7 +29,7 @@ export default async function Diseno3dPage({
   const user = await requireStaff();
   const { c } = await searchParams;
 
-  const [budgetR, chatsR, chatR] = await Promise.all([
+  const [budgetR, chatsR, chatR, palette] = await Promise.all([
     safeLoad("ia:saldo", getBudgetStatus(user.id), null),
     safeLoad("ia:piezas", repo.listChats(user.id, "design3d"), []),
     safeLoad(
@@ -34,6 +39,8 @@ export default async function Diseno3dPage({
         : Promise.resolve(null),
       null,
     ),
+    // Si no se pueden leer, se elige el color a mano: no es para avisar.
+    loadDesignColors(),
   ]);
 
   // Una conversación del Asistente IA no se abre acá.
@@ -59,8 +66,8 @@ export default async function Diseno3dPage({
           <div className="eyebrow">Opus 5.6, con tu saldo de la API</div>
           <h1 className="page-title">Diseño 3D</h1>
           <div className="page-sub">
-            Describí una pieza o subí una foto: la ves en 3D, pedís cambios y
-            bajás el STL.{" "}
+            Describí una pieza o una figura, o subí una foto: la ves en 3D con
+            sus colores, pedís cambios y la bajás para imprimir.{" "}
             <Link href="/admin/ia" className="underline">
               Ir al Asistente IA
             </Link>
@@ -79,6 +86,7 @@ export default async function Diseno3dPage({
         initialMessages={messages}
         initialModel={DEFAULT_MODEL}
         initialEffort={effort}
+        palette={palette}
       />
     </div>
   );
