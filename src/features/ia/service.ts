@@ -8,15 +8,18 @@ import {
   addUsage,
   budgetStatus,
   costOfResponse,
+  DESIGN_MODEL,
   keyToDate,
   maxTokensFor,
   periodStartKey,
   ZERO_USAGE,
   type BudgetStatus,
   type IaEffort,
+  type IaKind,
   type IaModel,
   type UsageTotals,
 } from "./pricing";
+import { DESIGN_SYSTEM } from "./design";
 import * as repo from "./repository";
 
 /**
@@ -162,12 +165,15 @@ export async function runTurn(
     chatId: string | null;
     text: string;
     files: UploadedFile[];
+    kind?: IaKind;
     model: IaModel;
     effort: IaEffort;
   },
   emit: (event: TurnEvent) => void,
 ): Promise<void> {
-  const { profileId, model, effort } = input;
+  const { profileId, effort } = input;
+  // Se sabe recién al leer la conversación: Diseño 3D usa siempre Opus 5.6.
+  let model: string = input.model;
   let spent: UsageTotals = { ...ZERO_USAGE };
   let chatId = input.chatId;
   let stream = null as BetaMessageStream | null;
@@ -188,17 +194,45 @@ export async function runTurn(
     let chat = chatId ? await repo.findChat(chatId, profileId) : null;
     if (chatId && !chat) throw new IaError("Esa conversación ya no existe.");
     const history = chat ? await repo.listMessages(chat.id) : [];
+    // Una conversación que ya existe sigue siendo de la sección donde nació.
+    const kind: IaKind =
+      (chat ? chat.kind : input.kind) === "design3d" ? "design3d" : "chat";
+    const design = kind === "design3d";
+    if (design) model = DESIGN_MODEL;
     chat ??= await repo.insertChat({
       ownerId: profileId,
-      title: input.text.replace(/\s+/g, " ").slice(0, 60) || "Archivo",
+      title:
+        input.text.replace(/\s+/g, " ").slice(0, 60) ||
+        (design ? "Pieza desde una foto" : "Archivo"),
+      kind,
       model,
       effort,
     });
     chatId = chat.id;
 
+    if (
+      design &&
+      input.files.some(
+        (f) =>
+          !/^image\/(jpeg|png|gif|webp)$/.test(f.mime) &&
+          f.mime !== "application/pdf",
+      )
+    ) {
+      throw new IaError(
+        "En Diseño 3D solo se pueden adjuntar fotos (JPG, PNG, WebP) o un PDF.",
+      );
+    }
+
     const userContent: Beta.BetaContentBlockParam[] = [
       ...input.files.map(fileBlock),
-      { type: "text", text: input.text || "Mirá el archivo adjunto." },
+      {
+        type: "text",
+        text:
+          input.text ||
+          (design
+            ? "Hacé esta pieza a partir de lo que adjunto."
+            : "Mirá el archivo adjunto."),
+      },
     ];
     const messages: Beta.BetaMessageParam[] = [
       ...history.map((m) => ({
@@ -224,9 +258,10 @@ export async function runTurn(
       const params: Beta.BetaMessageStreamParams = {
         model,
         max_tokens: maxTokensFor(model, available),
-        system: SYSTEM(dayKeyAr()),
+        system: design ? DESIGN_SYSTEM : SYSTEM(dayKeyAr()),
         messages,
-        tools: TOOLS,
+        // Diseño 3D no usa herramientas: el modelo se arma en el navegador.
+        ...(design ? {} : { tools: TOOLS }),
         output_config: { effort },
         // Guarda en caché la conversación: los turnos siguientes pagan la
         // décima parte por lo ya enviado.

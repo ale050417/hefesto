@@ -27,6 +27,7 @@ export async function deleteChatAction(id: string): Promise<ActionResult> {
   try {
     await deleteChatWithFiles(id, staff.id);
     revalidatePath("/admin/ia");
+    revalidatePath("/admin/ia/3d");
     return { ok: true };
   } catch (error) {
     return { ok: false, error: toActionError(error) };

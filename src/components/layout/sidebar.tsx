@@ -141,6 +141,19 @@ const icons: Record<string, React.ReactNode> = {
       <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
     </svg>
   ),
+  diseno3d: (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M12 2 3 7v10l9 5 9-5V7z" />
+      <path d="M3 7l9 5 9-5M12 12v10" />
+    </svg>
+  ),
   ia: (
     <svg
       viewBox="0 0 24 24"
@@ -321,8 +334,16 @@ export const NAV_LINKS: NavLink[] = [
   // quien no tiene saldo asignado ve el aviso adentro.
   {
     href: "/admin/ia",
+    exact: true,
     label: "Asistente IA",
     icon: icons.ia,
+    group: "Sistema",
+  },
+  // Diseño 3D (pedido de Ale, 2026-12-23): piezas con Opus, mismo saldo.
+  {
+    href: "/admin/ia/3d",
+    label: "Diseño 3D",
+    icon: icons.diseno3d,
     group: "Sistema",
   },
   {

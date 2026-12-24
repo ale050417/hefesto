@@ -53,7 +53,8 @@ export default async function IaPage({
     ),
   ]);
 
-  const chat = chatR.value;
+  // Una pieza de «Diseño 3D» se abre en su sección, no acá.
+  const chat = chatR.value?.kind === "chat" ? chatR.value : null;
   const messagesR = await safeLoad(
     "ia:mensajes",
     chat ? repo.listMessages(chat.id) : Promise.resolve([]),

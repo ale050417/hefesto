@@ -9,7 +9,7 @@ import {
   profiles,
   type AiFileRef,
 } from "@/core/db/schema";
-import type { UsageTotals } from "./pricing";
+import type { IaKind, UsageTotals } from "./pricing";
 
 export type AiChat = typeof aiChats.$inferSelect;
 export type AiMessage = typeof aiMessages.$inferSelect;
@@ -197,7 +197,11 @@ export async function sumSpentByPersonSince(
 
 /* ---------- Conversaciones ---------- */
 
-export async function listChats(ownerId: string, limit = 100) {
+export async function listChats(
+  ownerId: string,
+  kind: IaKind = "chat",
+  limit = 100,
+) {
   return db
     .select({
       id: aiChats.id,
@@ -205,7 +209,7 @@ export async function listChats(ownerId: string, limit = 100) {
       updatedAt: aiChats.updatedAt,
     })
     .from(aiChats)
-    .where(eq(aiChats.ownerId, ownerId))
+    .where(and(eq(aiChats.ownerId, ownerId), eq(aiChats.kind, kind)))
     .orderBy(desc(aiChats.updatedAt))
     .limit(limit);
 }
@@ -234,6 +238,7 @@ export async function listMessages(chatId: string): Promise<AiMessage[]> {
 export async function insertChat(values: {
   ownerId: string;
   title: string;
+  kind: IaKind;
   model: string;
   effort: string;
 }): Promise<AiChat> {

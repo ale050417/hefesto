@@ -42,11 +42,23 @@ export const IA_EFFORT_IDS = IA_EFFORTS.map((e) => e.id) as [
 ];
 
 export const DEFAULT_MODEL: IaModel = "claude-sonnet-5-5";
+
+/**
+ * Tipos de conversación: el asistente de siempre y la sección «Diseño 3D»
+ * (pedido de Ale, 2026-12-23), que siempre usa Opus 5.6.
+ */
+export const IA_KINDS = ["chat", "design3d"] as const;
+export type IaKind = (typeof IA_KINDS)[number];
+export const DESIGN_MODEL = "claude-opus-5-6";
+export const DESIGN_MODEL_LABEL = "Opus 5.6";
+export const DESIGN_DEFAULT_EFFORT: IaEffort = "high";
 export const DEFAULT_EFFORT: IaEffort = "medium";
 
 type Price = { input: number; output: number; cacheRead: number };
 
 const PRICES: Record<string, Price> = {
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1 },
   // Modelos a los que la API puede derivar un pedido que el elegido rechazó.

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IA_EFFORT_IDS, IA_MODEL_IDS } from "./pricing";
+import { IA_EFFORT_IDS, IA_KINDS, IA_MODEL_IDS } from "./pricing";
 
 /**
  * Lo que aceptan el panel web y la API de la app para el asistente IA: los
@@ -18,6 +18,8 @@ export const IA_FILE_ID = /^file_[A-Za-z0-9]+$/;
 
 export const turnSchema = z.object({
   chatId: z.uuid().nullable(),
+  /** Qué sección lo manda. En una conversación que ya existe manda la suya. */
+  kind: z.enum(IA_KINDS).default("chat"),
   text: z.string().max(IA_MAX_TEXT),
   model: z.enum(IA_MODEL_IDS),
   effort: z.enum(IA_EFFORT_IDS),

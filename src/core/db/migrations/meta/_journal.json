@@ -666,6 +666,13 @@
       "when": 1797379200000,
       "tag": "0094_manual_sale_confirmed_at",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1797552000000,
+      "tag": "0095_ai_chat_kind",
+      "breakpoints": true
     }
   ]
 }

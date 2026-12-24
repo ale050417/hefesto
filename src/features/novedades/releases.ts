@@ -22,6 +22,16 @@ export type Release = { id: string; steps: NovedadStep[] };
 /** De la más nueva a la más vieja. */
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-23",
+    steps: [
+      {
+        title: "Diseño 3D con Opus",
+        body: "Sección nueva en el menú. Describí una pieza con sus medidas o subí una foto, y Opus 5.6 la modela: la girás en 3D, pedís cambios y bajás el STL. Sirve para llaveros, carteles, cajas, soportes y repuestos; no para personajes. Gasta del mismo saldo que el Asistente IA.",
+        href: "/admin/ia/3d",
+      },
+    ],
+  },
+  {
     id: "2026-12-21",
     steps: [
       {

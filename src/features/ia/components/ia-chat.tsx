@@ -9,10 +9,21 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { cn } from "@/lib/utils";
 import { deleteChatAction } from "../actions";
 import {
+  designFileName,
+  extractScad,
+  fixRequest,
+  isWritingScad,
+  stripScad,
+} from "../design";
+import { ModelPreview } from "./model-preview";
+import {
+  DESIGN_MODEL,
+  DESIGN_MODEL_LABEL,
   IA_EFFORTS,
   IA_MODELS,
   type BudgetStatus,
   type IaEffort,
+  type IaKind,
   type IaModel,
 } from "../pricing";
 
@@ -55,7 +66,9 @@ const dayMonth = (key: string) => {
   return `${Number(d)}/${Number(m)}`;
 };
 const modelLabel = (id: string | null) =>
-  IA_MODELS.find((m) => m.id === id)?.label ?? id ?? "";
+  id === DESIGN_MODEL
+    ? DESIGN_MODEL_LABEL
+    : (IA_MODELS.find((m) => m.id === id)?.label ?? id ?? "");
 const effortLabel = (id: string | null) =>
   IA_EFFORTS.find((e) => e.id === id)?.label ?? id ?? "";
 
@@ -63,8 +76,13 @@ const effortLabel = (id: string | null) =>
  * Chat del asistente IA con saldo (pedido de Ale, 2026-12-05). La persona
  * elige modelo y esfuerzo, adjunta archivos y ve lo que costó cada respuesta
  * y cuánto le queda.
+ *
+ * Con `kind="design3d"` es la sección «Diseño 3D» (pedido de Ale,
+ * 2026-12-23): mismo saldo y mismas conversaciones guardadas, pero siempre con
+ * Opus 5.6 y cada respuesta trae la pieza para verla en 3D y bajar el STL.
  */
 export function IaChat({
+  kind = "chat",
   configured,
   budget,
   budgetKnown,
@@ -74,6 +92,7 @@ export function IaChat({
   initialModel,
   initialEffort,
 }: {
+  kind?: IaKind;
   configured: boolean;
   budget: BudgetStatus | null;
   /** false si no se pudo leer el saldo (base lenta): no se afirma "sin saldo". */
@@ -85,6 +104,8 @@ export function IaChat({
   initialEffort: IaEffort;
 }) {
   const router = useRouter();
+  const design = kind === "design3d";
+  const base = design ? "/admin/ia/3d" : "/admin/ia";
   const [messages, setMessages] = useState(initialMessages);
   const [liveBudget, setLiveBudget] = useState<BudgetStatus | null>(null);
   const [model, setModel] = useState(initialModel);
@@ -158,8 +179,8 @@ export function IaChat({
     }
   }
 
-  async function send() {
-    const text = input.trim();
+  async function send(override?: string) {
+    const text = (override ?? input).trim();
     if ((!text && attached.length === 0) || !canWrite) return;
     const files = attached;
     setError(null);
@@ -196,7 +217,7 @@ export function IaChat({
       const res = await fetch("/api/admin/ia/chat", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ chatId, text, model, effort, files }),
+        body: JSON.stringify({ chatId, kind, text, model, effort, files }),
       });
       if (!res.ok || !res.body) {
         const data = (await res.json().catch(() => null)) as {
@@ -223,14 +244,14 @@ export function IaChat({
               body: answer.trim(),
               files: event.files,
               costUsd: event.costUsd,
-              model,
+              model: design ? DESIGN_MODEL : model,
               effort,
               note: event.note,
             },
           ]);
           if (chatId === null) {
             // Conversación nueva: pasa a tener su dirección propia.
-            router.replace(`/admin/ia?c=${event.chatId}`, { scroll: false });
+            router.replace(`${base}?c=${event.chatId}`, { scroll: false });
           } else {
             router.refresh();
           }
@@ -278,17 +299,19 @@ export function IaChat({
       {/* Conversaciones */}
       <aside className="ui-card flex max-h-56 flex-col gap-1 overflow-y-auto p-2 lg:max-h-[calc(100dvh-230px)]">
         <Link
-          href="/admin/ia"
+          href={base}
           className={cn(
             "btn btn-sm mb-1",
             chatId ? "btn-secondary" : "btn-primary",
           )}
         >
-          + Conversación nueva
+          {design ? "+ Pieza nueva" : "+ Conversación nueva"}
         </Link>
         {chats.length === 0 ? (
           <div className="text-dim px-2 py-3 text-xs">
-            Tus conversaciones van a quedar guardadas acá.
+            {design
+              ? "Las piezas que diseñes van a quedar guardadas acá."
+              : "Tus conversaciones van a quedar guardadas acá."}
           </div>
         ) : null}
         {chats.map((c) => (
@@ -298,7 +321,7 @@ export function IaChat({
             style={c.id === chatId ? { background: "var(--hover)" } : undefined}
           >
             <Link
-              href={`/admin/ia?c=${c.id}`}
+              href={`${base}?c=${c.id}`}
               className="text-fg min-w-0 flex-1 truncate px-2 py-2 text-[13px]"
               title={c.title}
             >
@@ -363,7 +386,9 @@ export function IaChat({
               color: "var(--text)",
             }}
           >
-            Soltá los archivos para adjuntarlos (hasta 4 MB cada uno)
+            {design
+              ? "Soltá la foto o el boceto de la pieza (hasta 4 MB)"
+              : "Soltá los archivos para adjuntarlos (hasta 4 MB cada uno)"}
           </div>
         ) : null}
         {/* Saldo */}
@@ -423,23 +448,41 @@ export function IaChat({
         <div ref={listRef} className="flex-1 space-y-4 overflow-y-auto p-4">
           {messages.length === 0 && !busy ? (
             <div className="text-dim mx-auto max-w-md py-10 text-center text-sm">
-              Preguntá lo que quieras. Podés pedir un Excel, un PDF o un
-              documento, adjuntar una foto o un archivo (también arrastrándolo
-              acá), o pedir que busque algo en la web.
+              {design
+                ? "Describí la pieza con sus medidas (por ejemplo: «un llavero redondo de 4 cm con el nombre Sofi en relieve») o adjuntá una foto o un boceto. Vas a verla en 3D, pedir cambios y bajar el STL. Sale bien con piezas geométricas: llaveros, carteles, cajas, soportes, repuestos. No sirve para personajes ni figuras."
+                : "Preguntá lo que quieras. Podés pedir un Excel, un PDF o un documento, adjuntar una foto o un archivo (también arrastrándolo acá), o pedir que busque algo en la web."}
             </div>
           ) : null}
           {messages.map((m, i) => (
-            <MessageBubble key={i} message={m} />
+            <MessageBubble
+              key={i}
+              message={m}
+              design={design}
+              latest={i === messages.length - 1}
+              fileName={designFileName(
+                chats.find((c) => c.id === chatId)?.title ??
+                  messages.find((x) => x.role === "user")?.body ??
+                  "",
+              )}
+              onFix={
+                canWrite && i === messages.length - 1
+                  ? (err) => void send(fixRequest(err))
+                  : undefined
+              }
+            />
           ))}
           {busy ? (
             <div className="mr-auto max-w-[92%]">
               {streaming ? (
                 <div className="ia-md text-[14px] leading-relaxed">
-                  <Md>{streaming}</Md>
+                  <Md>{design ? stripScad(streaming) : streaming}</Md>
                 </div>
               ) : null}
               <div className="text-dim mt-1 text-[13px]" role="status">
-                {status ?? "Escribiendo…"}
+                {status ??
+                  (design && isWritingScad(streaming)
+                    ? "Modelando la pieza…"
+                    : "Escribiendo…")}
               </div>
             </div>
           ) : null}
@@ -504,7 +547,9 @@ export function IaChat({
                 ? "El asistente todavía no está configurado."
                 : outOfBudget
                   ? `Te quedaste sin saldo. Se renueva el ${dayMonth(current!.renewsOn)}.`
-                  : "Escribí tu mensaje…  (Enter envía, Shift+Enter baja de línea)"
+                  : design
+                    ? "Describí la pieza o pedí un cambio…  (Enter envía)"
+                    : "Escribí tu mensaje…  (Enter envía, Shift+Enter baja de línea)"
             }
             aria-label="Mensaje"
             className="textarea max-h-48 min-h-[52px] resize-y text-sm"
@@ -516,6 +561,11 @@ export function IaChat({
               type="file"
               multiple
               hidden
+              accept={
+                design
+                  ? "image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                  : undefined
+              }
               onChange={(e) => void attach(e.target.files)}
             />
             <button
@@ -524,9 +574,13 @@ export function IaChat({
               disabled={!canWrite || attached.length >= 5}
               onClick={() => fileRef.current?.click()}
             >
-              {uploading ? "Subiendo…" : "Adjuntar"}
+              {uploading ? "Subiendo…" : design ? "Adjuntar foto" : "Adjuntar"}
             </button>
+            {design ? (
+              <span className="badge badge-neutral">{DESIGN_MODEL_LABEL}</span>
+            ) : null}
             <select
+              hidden={design}
               className="select w-auto py-2 text-[13px]"
               aria-label="Modelo"
               value={model}
@@ -561,8 +615,10 @@ export function IaChat({
             </button>
           </div>
           <div className="text-faint mt-2 text-[11.5px]">
-            {IA_MODELS.find((m) => m.id === model)?.hint} Más esfuerzo piensa
-            mejor, tarda más y gasta más saldo.
+            {design
+              ? "Cada versión de la pieza gasta de tu saldo (unos centavos de dólar). Verla, girarla y bajarla no gasta nada."
+              : IA_MODELS.find((m) => m.id === model)?.hint}{" "}
+            Más esfuerzo piensa mejor, tarda más y gasta más saldo.
           </div>
         </form>
       </section>
@@ -576,7 +632,7 @@ export function IaChat({
           if (!toDelete) return;
           const res = await deleteChatAction(toDelete.id);
           if (!res.ok) throw new Error(res.error.message);
-          if (toDelete.id === chatId) router.replace("/admin/ia");
+          if (toDelete.id === chatId) router.replace(base);
           else router.refresh();
         }}
       />
@@ -602,7 +658,22 @@ function Md({ children }: { children: string }) {
   );
 }
 
-function MessageBubble({ message: m }: { message: ChatMessageView }) {
+function MessageBubble({
+  message: m,
+  design = false,
+  latest = false,
+  fileName = "pieza",
+  onFix,
+}: {
+  message: ChatMessageView;
+  design?: boolean;
+  /** La última respuesta arma su vista 3D sola; las anteriores, a pedido. */
+  latest?: boolean;
+  fileName?: string;
+  onFix?: (error: string) => void;
+}) {
+  const scad = design && m.role === "assistant" ? extractScad(m.body) : null;
+  const body = design && m.role === "assistant" ? stripScad(m.body) : m.body;
   if (m.role === "user") {
     return (
       <div
@@ -622,11 +693,20 @@ function MessageBubble({ message: m }: { message: ChatMessageView }) {
     );
   }
   return (
-    <div className="mr-auto max-w-[92%]">
-      {m.body ? (
+    <div className={cn("mr-auto", scad ? "w-full" : "max-w-[92%]")}>
+      {body ? (
         <div className="ia-md text-[14px] leading-relaxed">
-          <Md>{m.body}</Md>
+          <Md>{body}</Md>
         </div>
+      ) : null}
+      {scad ? (
+        <ModelPreview
+          key={scad}
+          scad={scad}
+          name={fileName}
+          auto={latest}
+          onFix={onFix}
+        />
       ) : null}
       {m.files.length > 0 ? (
         <div className="mt-2 flex flex-wrap gap-2">

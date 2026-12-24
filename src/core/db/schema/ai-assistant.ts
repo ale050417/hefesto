@@ -57,6 +57,8 @@ export const aiChats = pgTable(
       .notNull()
       .references(() => profiles.id, { onDelete: "cascade" }),
     title: text("title").notNull().default("Conversación nueva"),
+    // 'chat' = asistente de siempre; 'design3d' = sección Diseño 3D.
+    kind: text("kind").notNull().default("chat"),
     // Lo último que eligió en esta conversación (se recuerda al reabrirla).
     model: text("model").notNull(),
     effort: text("effort").notNull(),
@@ -73,7 +75,10 @@ export const aiChats = pgTable(
       .notNull()
       .defaultNow(),
   },
-  (t) => [index("ai_chats_owner_idx").on(t.ownerId, t.updatedAt)],
+  (t) => [
+    index("ai_chats_owner_idx").on(t.ownerId, t.updatedAt),
+    check("ai_chats_kind_valid", sql`${t.kind} IN ('chat', 'design3d')`),
+  ],
 );
 
 /** Un archivo que subió la persona o que generó Claude. */

@@ -8,7 +8,14 @@ const eslintConfig = defineConfig([
   ...nextTs,
   // Apaga reglas de formato que maneja Prettier. Siempre al final.
   eslintConfigPrettier,
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    // OpenSCAD compilado a WebAssembly (código de terceros, sección Diseño 3D).
+    "public/openscad/openscad.js",
+  ]),
 ]);
 
 export default eslintConfig;
