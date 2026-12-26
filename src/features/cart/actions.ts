@@ -1,6 +1,7 @@
 "use server";
 
 import { unstable_cache } from "next/cache";
+import { TAG_TIENDA } from "@/core/cache/tienda";
 import { getProductBySlug } from "@/features/products/services/catalogService";
 import { listColorCatalog } from "@/features/inventory/queries";
 import type { ChooserProduct } from "./types";
@@ -16,6 +17,7 @@ type ActionResult<T = undefined> =
  */
 const coloresCacheados = unstable_cache(listColorCatalog, ["color-catalog"], {
   revalidate: 300,
+  tags: [TAG_TIENDA],
 });
 
 /**

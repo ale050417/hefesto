@@ -1,4 +1,5 @@
 import { revalidatePath } from "next/cache";
+import { revalidarTienda } from "@/core/cache/tienda";
 import { apiOk, requireApiPerm, withApi } from "@/core/api/respond";
 import { invalidInput } from "@/features/inventory/api-helpers";
 import { FILAMENT_DIAMETERS } from "@/features/inventory/constants";
@@ -64,6 +65,7 @@ export const POST = withApi(
     else await addMaterial({ name });
 
     revalidatePath("/admin/filamentos");
+    revalidarTienda(); // el color real se ve en la ficha
     return apiOk({ ok: true }, { status: 201 });
   },
 );
@@ -86,6 +88,7 @@ export const DELETE = withApi(
     else await removeMaterial(name);
 
     revalidatePath("/admin/filamentos");
+    revalidarTienda(); // el color real se ve en la ficha
     return apiOk({ ok: true });
   },
 );

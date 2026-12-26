@@ -22,6 +22,23 @@ const securityHeaders = [
   },
 ];
 
+/**
+ * Todo lo que filtra, ordena o pagina el catálogo (las claves de
+ * `productFilterSchema`; un test controla que no falte ninguna).
+ */
+export const CATALOG_PARAMS = [
+  "q",
+  "category",
+  "material",
+  "minPrice",
+  "maxPrice",
+  "isNew",
+  "onSale",
+  "sort",
+  "page",
+  "pageSize",
+];
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // react-pdf (comprobante en PDF) se carga desde node_modules, sin empaquetar:
@@ -71,6 +88,29 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "fastly.picsum.photos" },
       { protocol: "https", hostname: "*.supabase.co" },
     ],
+  },
+  // Las dos páginas más visitadas salen de la CDN. Para eso no pueden leer la
+  // dirección, así que las variantes van a páginas aparte (2026-12-25).
+  async rewrites() {
+    return {
+      beforeFiles: [
+        {
+          source: "/",
+          has: [{ type: "query" as const, key: "_preview" }],
+          destination: "/vidriera/previa",
+        },
+        {
+          source: "/catalogo",
+          missing: CATALOG_PARAMS.map((key) => ({
+            type: "query" as const,
+            key,
+          })),
+          destination: "/vidriera/catalogo",
+        },
+      ],
+      afterFiles: [],
+      fallback: [],
+    };
   },
   async headers() {
     return [

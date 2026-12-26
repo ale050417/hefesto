@@ -41,7 +41,8 @@ export default function RootLayout({
     <html
       lang="es"
       data-theme="light"
-      // El script inline ajusta data-theme desde localStorage antes de hidratar;
+      // El script inline ajusta data-theme (y marca si hay sesión, para no
+      // mostrar "Iniciar sesión" a quien ya entró) desde localStorage antes de hidratar;
       // suprimimos el warning de mismatch SOLO en <html> (patrón estándar de tema).
       suppressHydrationWarning
     >
@@ -49,7 +50,7 @@ export default function RootLayout({
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "try{var t=localStorage.getItem('hefesto-theme');if(t&&t!=='system')document.documentElement.setAttribute('data-theme',t)}catch(e){}",
+              "try{var t=localStorage.getItem('hefesto-theme');if(t&&t!=='system')document.documentElement.setAttribute('data-theme',t);if(/(^|;\\s*)sb-[^=;]*-auth-token(\\.\\d+)?=[^;]/.test(document.cookie))document.documentElement.setAttribute('data-sesion','1')}catch(e){}",
           }}
         />
         <ThemeApplier />

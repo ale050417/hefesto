@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 import { listPublishedSlugs } from "@/features/products/services/catalogService";
 import { siteUrl } from "@/lib/site";
 
-// Lee la base por request (no en el build).
-export const dynamic = "force-dynamic";
+// Se rehace como mucho una vez por hora: los buscadores lo piden seguido.
+export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const products = await listPublishedSlugs();

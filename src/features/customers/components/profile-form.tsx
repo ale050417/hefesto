@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
+import { cargarSesionTienda } from "@/features/auth/sesion-tienda";
 import { updateProfileAction } from "../actions";
 import { runAction } from "@/lib/run-action";
 
@@ -36,6 +37,7 @@ export function ProfileForm({
       return;
     }
     setMsg("Datos guardados.");
+    void cargarSesionTienda(); // el nombre de la cabecera
   });
 
   return (

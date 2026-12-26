@@ -4458,6 +4458,11 @@ body > *:not([data-portal]) {
     display: grid;
     place-items: center;
   }
+  /* Hay sesión y todavía se está confirmando quién es: no ofrecer entrar.
+     La marca la pone el script de app/layout.tsx y la saca sesion-tienda.ts. */
+  html[data-sesion] .hdr-anon {
+    visibility: hidden;
+  }
   /* Botón dorado de sesión */
   .store-cta {
     display: inline-flex;

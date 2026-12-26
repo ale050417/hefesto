@@ -11,7 +11,13 @@ import { listColorCatalog } from "@/features/inventory/queries";
 import { getBrandSettings } from "@/features/settings/service";
 import { siteUrl } from "@/lib/site";
 
-export const dynamic = "force-dynamic";
+// La ficha se arma en la primera visita y después sale de la CDN; cualquier
+// cambio del producto la vence (ver core/cache/tienda.ts).
+export const revalidate = 3600;
+/** Ninguna en el build: con la lista vacía Next las guarda a medida que se piden. */
+export function generateStaticParams(): { slug: string }[] {
+  return [];
+}
 
 type Params = { params: Promise<{ slug: string }> };
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { cargarSesionTienda } from "@/features/auth/sesion-tienda";
 import { redeemRewardAction } from "../actions";
 import { toast } from "@/stores/toastStore";
 import { runAction } from "@/lib/run-action";
@@ -62,6 +63,7 @@ export function RewardsCatalog({
     setResult(res.message);
     toast("¡Canjeado!", "success");
     router.refresh();
+    void cargarSesionTienda(); // el saldo de la cabecera
   }
 
   if (rewards.length === 0) return null;

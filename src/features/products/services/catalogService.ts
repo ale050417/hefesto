@@ -39,6 +39,7 @@ import { isDescendantOf } from "../category-tree";
 import { NotFoundError, ValidationError } from "@/core/errors";
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
+import { TAG_TIENDA, TIENDA_SEGUNDOS } from "@/core/cache/tienda";
 import { randomUUID } from "node:crypto";
 import {
   deleteObject,
@@ -175,7 +176,7 @@ const listProductsUncached = async (
   };
 };
 
-// Catálogo cacheado 60 s POR COMBINACIÓN de filtros (la key incluye el filtro
+// Catálogo cacheado POR COMBINACIÓN de filtros (la key incluye el filtro
 // serializado). Igual que la home: evita pegarle a la base en cada visita.
 export async function listProducts(
   filter: ProductFilter,
@@ -183,7 +184,7 @@ export async function listProducts(
   const cached = unstable_cache(
     () => listProductsUncached(filter),
     ["catalog-list", JSON.stringify(filter)],
-    { revalidate: 60 },
+    { revalidate: TIENDA_SEGUNDOS, tags: [TAG_TIENDA, "categories"] },
   );
   return cached();
 }
@@ -231,12 +232,12 @@ export async function getProductBySlug(
 }
 
 /** Categorías para filtros y navegación. */
-// Categorías cacheadas 60 s: se leen en el footer (TODAS las páginas), la home
+// Categorías cacheadas: se leen en el footer (TODAS las páginas), la home
 // y el catálogo, y casi no cambian. Quita una query por render en toda la app.
 export const listCategories = unstable_cache(
   async (): Promise<Category[]> => findCategories(),
   ["categories-public"],
-  { revalidate: 60, tags: ["categories"] },
+  { revalidate: TIENDA_SEGUNDOS, tags: [TAG_TIENDA, "categories"] },
 );
 
 /** Productos relacionados (misma categoría) a partir del slug. */
@@ -255,10 +256,10 @@ export async function getRelatedProducts(
 }
 
 /** Datos para la Home: destacados, nuevos, ofertas y categorías. */
-// Vidriera cacheada 60 s (estabilización 2026-07): la home es la página más
+// Vidriera cacheada (estabilización 2026-07): la home es la página más
 // visitada y disparaba 4 queries EN CADA visita (force-dynamic), lo que con el
-// pool acotado saturaba las conexiones. Se sirve una foto fresca-cada-60s; un
-// producto nuevo/editado aparece en ≤60 s (en /admin es instantáneo).
+// pool acotado saturaba las conexiones. Cada alta o cambio la
+// vence con `revalidarTienda()`, así que se ve en la visita siguiente.
 const getHomeDataUncached = async (): Promise<HomeData> => {
   const section = (extra: Record<string, unknown>) =>
     productFilterSchema.parse({ pageSize: 8, ...extra });
@@ -289,16 +290,16 @@ const getHomeDataUncached = async (): Promise<HomeData> => {
 };
 
 export const getHomeData = unstable_cache(getHomeDataUncached, ["home-data"], {
-  revalidate: 60,
-  tags: ["categories"],
+  revalidate: TIENDA_SEGUNDOS,
+  tags: [TAG_TIENDA, "categories"],
 });
 
 /** Materiales disponibles para el filtro del catálogo. */
-// Materiales cacheados 60 s (facetas del catálogo; casi estáticos).
+// Materiales cacheados (facetas del catálogo; casi estáticos).
 export const listMaterials = unstable_cache(
   async (): Promise<string[]> => findMaterials(),
   ["materials-public"],
-  { revalidate: 60 },
+  { revalidate: TIENDA_SEGUNDOS, tags: [TAG_TIENDA] },
 );
 
 /** Slugs publicados (para el sitemap). */

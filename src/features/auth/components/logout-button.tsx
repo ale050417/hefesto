@@ -7,6 +7,15 @@ import { logoutAction } from "../actions";
 import { limpiarEstadoLocal } from "./session-guard";
 
 /**
+ * Cierra la sesión y carga la portada ENTERA (no una navegación interna): así la
+ * cabecera y todo lo que recordaba el navegador arrancan de cero.
+ */
+async function salir(): Promise<void> {
+  await logoutAction();
+  window.location.assign("/");
+}
+
+/**
  * Botón de "Cerrar sesión". Borra el carrito, los favoritos y las señales del
  * checkout ANTES de mandar el formulario.
  *
@@ -23,7 +32,7 @@ export function LogoutButton({
   children: ReactNode;
 }) {
   return (
-    <form action={logoutAction} onSubmit={() => limpiarEstadoLocal()}>
+    <form action={salir} onSubmit={() => limpiarEstadoLocal()}>
       <Boton className={className}>{children}</Boton>
     </form>
   );

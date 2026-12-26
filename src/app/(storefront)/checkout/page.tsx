@@ -9,6 +9,10 @@ import {
 import { CheckoutStepper } from "@/features/orders/components/checkout-stepper";
 
 export const metadata = { title: "Checkout" };
+// Depende de quién entró. Se dice a mano porque en modo vidriera redirige ANTES
+// de leer la sesión: Next la tomaría por fija y, al volver al modo con compra,
+// daría error 500 ("changed from static to dynamic").
+export const dynamic = "force-dynamic";
 
 export default async function CheckoutPage() {
   // Vidriera digital: no hay compra online, así que tampoco hay checkout. Se

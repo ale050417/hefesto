@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { formatPrice } from "@/lib/format";
 import { ancestorsOf, childrenByParent, rootsOf } from "../category-tree";
@@ -9,6 +9,12 @@ import type { Category } from "../types";
 const PRICE_MIN = 3000;
 const PRICE_MAX = 50000;
 
+// El catálogo completo y el filtrado son páginas distintas, así que el panel se
+// monta de nuevo al pasar de una a otra. Lo que estaba desplegado se recuerda
+// acá para que no se cierre solo (solo cambia en el navegador).
+let panelAbierto = false;
+let ramasAbiertas: string[] = [];
+
 /**
  * Filtros del catálogo (rediseño 2026-07-24, pedido de Ale):
  * - Destacados / Ofertas ARRIBA de todo (lo más usado).
@@ -16,17 +22,27 @@ const PRICE_MAX = 50000;
  * - Categorías como ÁRBOL desplegable: las subcategorías aparecen recién al
  *   tocar la flecha del padre (elegir el padre ya filtra sus hijas igual).
  */
-export function FilterPanel({ categories }: { categories: Category[] }) {
+export function FilterPanel({
+  categories,
+  params: actuales,
+}: {
+  categories: Category[];
+  /** Filtros vigentes. Llegan del servidor para que el panel salga ya armado. */
+  params: Record<string, string>;
+}) {
   const router = useRouter();
-  const sp = useSearchParams();
-  const get = (k: string) => sp.get(k);
+  const get = (k: string) => actuales[k] ?? null;
 
   const [maxPrice, setMaxPrice] = useState<number>(
-    Number(sp.get("maxPrice")) || PRICE_MAX,
+    Number(get("maxPrice")) || PRICE_MAX,
   );
   // En celular los filtros arrancan colapsados (así los productos se ven sin
   // scrollear); en desktop (md+) siempre visibles.
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(() => panelAbierto);
+  const setOpen = (next: boolean) => {
+    panelAbierto = next;
+    setOpenState(next);
+  };
 
   const activeCategory = get("category");
 
@@ -40,8 +56,8 @@ export function FilterPanel({ categories }: { categories: Category[] }) {
   // Árbol desplegable: si la categoría activa está adentro de otras, toda su
   // cadena de padres arranca abierta (al recargar no se pierde el contexto).
   const [expanded, setExpanded] = useState<Set<string>>(() => {
-    const s = new Set<string>();
-    const act = sp.get("category");
+    const s = new Set<string>(ramasAbiertas);
+    const act = get("category");
     if (act) {
       const cat = categories.find((c) => c.slug === act);
       if (cat) {
@@ -51,13 +67,13 @@ export function FilterPanel({ categories }: { categories: Category[] }) {
     }
     return s;
   });
-  const toggleExpand = (id: string) =>
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggleExpand = (id: string) => {
+    const next = new Set(expanded);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    ramasAbiertas = [...next];
+    setExpanded(next);
+  };
 
   /**
    * Una categoría y, si está desplegada, sus hijas debajo (recursivo: cada
@@ -114,13 +130,14 @@ export function FilterPanel({ categories }: { categories: Category[] }) {
   }
 
   function setParams(updates: Record<string, string | null>) {
-    const params = new URLSearchParams(sp.toString());
+    const params = new URLSearchParams(actuales);
     for (const [k, v] of Object.entries(updates)) {
       if (v) params.set(k, v);
       else params.delete(k);
     }
     params.delete("page"); // cualquier cambio vuelve a la página 1
-    router.push(`/catalogo?${params.toString()}`);
+    const query = params.toString();
+    router.push(query ? `/catalogo?${query}` : "/catalogo");
   }
 
   return (
@@ -129,7 +146,7 @@ export function FilterPanel({ categories }: { categories: Category[] }) {
         <button
           type="button"
           className="flex items-center gap-2 lg:pointer-events-none"
-          onClick={() => setOpen((o) => !o)}
+          onClick={() => setOpen(!open)}
           aria-expanded={open}
         >
           <b className="text-fg text-sm">Filtros</b>

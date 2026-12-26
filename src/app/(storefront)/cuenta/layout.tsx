@@ -3,6 +3,11 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/core/auth/session";
 import { getBrandSettings } from "@/features/settings/service";
 
+// Depende de quién entró. Se dice a mano porque en modo vidriera redirige ANTES
+// de leer la sesión: Next la tomaría por fija y, al volver al modo con compra,
+// daría error 500 ("changed from static to dynamic").
+export const dynamic = "force-dynamic";
+
 export default async function AccountLayout({
   children,
 }: {

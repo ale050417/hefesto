@@ -129,7 +129,7 @@ export async function Footer() {
           <div>
             <h5>Tienda</h5>
             <Link href="/catalogo">Catálogo</Link>
-            <Link href="/catalogo?sale=true">Ofertas</Link>
+            <Link href="/catalogo?onSale=true">Ofertas</Link>
             {topCats.map((c) => (
               <Link key={c.id} href={`/catalogo?category=${c.slug}`}>
                 {c.name}

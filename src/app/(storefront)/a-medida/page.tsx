@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { getBrandSettings } from "@/features/settings/service";
 
-export const dynamic = "force-dynamic";
+// Se arma una vez y sale de la CDN (ver core/cache/tienda.ts).
+export const revalidate = 3600;
 export const metadata = {
   title: "Pedí tu pieza personalizada",
   description:

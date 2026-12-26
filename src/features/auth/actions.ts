@@ -2,8 +2,6 @@
 
 import { z } from "zod";
 import { getCurrentUser, invalidateProfileCache } from "@/core/auth/session";
-
-import { redirect } from "next/navigation";
 import { rateLimit } from "@/core/security/rate-limit";
 import { getClientIp } from "@/core/security/request";
 import { createClient } from "@/core/supabase/server";
@@ -110,7 +108,7 @@ export async function logoutAction(): Promise<void> {
   // El estado local (carrito, favoritos) lo limpia el botón antes de enviar,
   // así no hace falta un revalidatePath("/", "layout") acá: ese barrido tira
   // también el caché de la vidriera y dejaría el sitio frío para todos.
-  redirect("/");
+  // A la portada lleva el botón, con una carga completa (logout-button.tsx).
 }
 
 export async function requestPasswordResetAction(

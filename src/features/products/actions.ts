@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath, updateTag } from "next/cache";
+import { revalidarTienda } from "@/core/cache/tienda";
 import { getStaffUser } from "@/core/auth/session";
 import { can } from "@/core/auth/permissions";
 import { z, type ZodError } from "zod";
@@ -205,6 +206,7 @@ export async function createProductAction(
     // Alta + auditoría: compartido con la API de la app (admin-flow.ts).
     const product = await createProductFlow(actor.id, data);
     revalidatePath("/admin/productos");
+    revalidarTienda();
     return { ok: true, data: { id: product.id } };
   } catch (e) {
     if (isUniqueViolation(e)) return SLUG_TAKEN;
@@ -238,6 +240,7 @@ export async function updateProductAction(
   try {
     const product = await updateProductFlow(actor.id, id, data);
     revalidatePath("/admin/productos");
+    revalidarTienda();
     revalidatePath(`/producto/${product.slug}`);
     return { ok: true, data: { id: product.id } };
   } catch (e) {
@@ -256,6 +259,7 @@ export async function publishProductAction(id: string): Promise<ActionResult> {
   try {
     await publishProductFlow(actor.id, id);
     revalidatePath("/admin/productos");
+    revalidarTienda();
     return { ok: true, data: undefined };
   } catch (e) {
     return {
@@ -275,6 +279,7 @@ export async function archiveProductAction(id: string): Promise<ActionResult> {
   try {
     await archiveProductFlow(actor.id, id);
     revalidatePath("/admin/productos");
+    revalidarTienda();
     return { ok: true, data: undefined };
   } catch (e) {
     return {
@@ -299,6 +304,7 @@ export async function deleteProductAction(id: string): Promise<ActionResult> {
   try {
     await deleteProductFlow(actor.id, id);
     revalidatePath("/admin/productos");
+    revalidarTienda();
     return { ok: true, data: undefined };
   } catch (e) {
     return {
@@ -369,6 +375,7 @@ export async function uploadProductImageAction(
       color,
     );
     revalidatePath(`/admin/productos/${productId}/editar`);
+    revalidarTienda();
     return { ok: true, data: { id: image.id, url: image.url } };
   } catch {
     return {
@@ -403,6 +410,7 @@ export async function uploadCategoryImageAction(
     const url = await setCategoryImage(categoryId, bytes);
     revalidatePath("/admin/categorias");
     updateTag("categories");
+    revalidarTienda();
     revalidatePath("/", "layout");
     return { ok: true, data: { url } };
   } catch {
@@ -423,6 +431,7 @@ export async function deleteProductImageAction(
   try {
     const productId = await removeProductImage(imageId);
     revalidatePath(`/admin/productos/${productId}/editar`);
+    revalidarTienda();
     return { ok: true, data: undefined };
   } catch (e) {
     return {
@@ -458,6 +467,7 @@ export async function setImageColorAction(
     const productId = await setProductImageColor(imageId, limpio);
     revalidatePath(`/admin/productos/${productId}/editar`);
     revalidatePath("/admin/productos");
+    revalidarTienda();
     // La tienda muestra la foto por color: sin esto el cambio no se ve hasta
     // que caduque el caché del catálogo.
     revalidatePath("/", "layout");
@@ -484,6 +494,7 @@ export async function setPrimaryImageAction(
   try {
     await makeImagePrimary(productId, imageId);
     revalidatePath(`/admin/productos/${productId}/editar`);
+    revalidarTienda();
     return { ok: true, data: undefined };
   } catch {
     return {
@@ -525,6 +536,7 @@ export async function createCategoryAction(
     const category = await createCategoryFlow(actor.id, parsed.data);
     revalidatePath("/admin/categorias");
     updateTag("categories");
+    revalidarTienda();
     return { ok: true, data: { id: category.id } };
   } catch (e) {
     if (isUniqueViolation(e)) return CATEGORY_TAKEN;
@@ -557,6 +569,7 @@ export async function updateCategoryAction(
     const category = await updateCategoryFlow(actor.id, id, parsed.data);
     revalidatePath("/admin/categorias");
     updateTag("categories");
+    revalidarTienda();
     return { ok: true, data: { id: category.id } };
   } catch (e) {
     if (isUniqueViolation(e)) return CATEGORY_TAKEN;
@@ -581,6 +594,7 @@ export async function deleteCategoryAction(id: string): Promise<ActionResult> {
     await deleteCategoryFlow(actor.id, id);
     revalidatePath("/admin/categorias");
     updateTag("categories");
+    revalidarTienda();
     return { ok: true, data: undefined };
   } catch (e) {
     return {

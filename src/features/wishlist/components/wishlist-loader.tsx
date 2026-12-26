@@ -22,6 +22,11 @@ export function WishlistLoader({
   const setIds = useWishlistStore((s) => s.setIds);
   useEffect(() => {
     if (userId === undefined) return;
+    // Sin sesión no hay favoritos guardados: no se le pregunta al servidor.
+    if (userId === null) {
+      setIds([]);
+      return;
+    }
     let active = true;
     getMyWishlistIdsAction()
       .then((ids) => {

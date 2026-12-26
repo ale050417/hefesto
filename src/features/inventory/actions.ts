@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidarTienda } from "@/core/cache/tienda";
 import { getCurrentUser } from "@/core/auth/session";
 import { can } from "@/core/auth/permissions";
 import { type ActionResult, toActionError } from "@/core/errors";
@@ -159,6 +160,7 @@ export async function addColorAction(input: unknown): Promise<ActionResult> {
   try {
     await queries.addColor(parsed.data);
     revalidatePath("/admin/filamentos");
+    revalidarTienda(); // el color real se ve en la ficha
     return { ok: true };
   } catch (error) {
     return { ok: false, error: toActionError(error) };
@@ -192,6 +194,7 @@ export async function deleteColorAction(name: string): Promise<ActionResult> {
   try {
     await queries.removeColor(name);
     revalidatePath("/admin/filamentos");
+    revalidarTienda(); // el color real se ve en la ficha
     return { ok: true };
   } catch (error) {
     return { ok: false, error: toActionError(error) };

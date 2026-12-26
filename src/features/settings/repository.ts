@@ -80,17 +80,6 @@ export async function listBanners(
 export async function listActiveBanners(
   database: Database = db,
 ): Promise<StoreBanner[]> {
-  try {
-    return await listActiveBannersRaw(database);
-  } catch (error) {
-    console.error("[settings] no se pudieron leer los banners:", error);
-    return [];
-  }
-}
-
-async function listActiveBannersRaw(
-  database: Database = db,
-): Promise<StoreBanner[]> {
   const rows = await database
     .select()
     .from(storeBanners)

@@ -1,37 +1,25 @@
 import Image from "next/image";
 import Link from "next/link";
-import { getCurrentUser } from "@/core/auth/session";
 import { getBrandSettings } from "@/features/settings/service";
 import { CartButton } from "@/features/cart/components/cart-button";
 import { SearchBox } from "@/features/products/components/search-box";
-import { AuthTrigger } from "@/features/auth/components/auth-trigger";
-import { UserMenu } from "@/features/auth/components/user-menu";
-import { getBalance } from "@/features/rewards/service";
+import {
+  HeaderAccount,
+  HeaderBell,
+} from "@/features/auth/components/header-session";
 import { FavButton } from "@/features/wishlist/components/fav-button";
-import { NotificationBell } from "@/features/notifications/components/notification-bell";
 import { BrandMark } from "./brand-mark";
 import { StoreNav } from "./store-nav";
 import { ThemeSwitcher } from "./theme-switcher";
 
 export async function Header() {
-  const [user, brand] = await Promise.all([
-    getCurrentUser(),
-    getBrandSettings(),
-  ]);
+  // Nada de sesión acá: leer la cookie obligaría a rearmar cada página en cada
+  // visita. Quién entró lo resuelve el navegador (HeaderAccount / HeaderBell).
+  const brand = await getBrandSettings();
   // Vidriera digital: catálogo puro, sin nada que dependa de comprar online
   // (carrito, favoritos, login, notificaciones). El logo, el buscador y el
   // nav siguen igual (Ale, 2026-08-09).
   const isVidriera = brand.businessMode === "vidriera";
-  const role = user?.profile?.role;
-  const isStaff = role === "admin" || role === "operator";
-  const isClient = !!user && !isStaff;
-  const points = user && isClient ? await getBalance(user.id) : null;
-
-  // Nombre a mostrar: nombre real si existe; si no, el email. En cualquier caso
-  // recortamos todo lo que venga desde el "@" (cuando el "nombre" es en realidad
-  // un email guardado completo) para no romper el chip.
-  const rawName = user?.profile?.fullName?.trim() || user?.email || "Usuario";
-  const displayName = rawName.split("@")[0] || "Usuario";
 
   return (
     <>
@@ -74,21 +62,11 @@ export async function Header() {
               {/* Secundarias: en mobile viven dentro de Mi cuenta (CSS las oculta) */}
               <span className="store-extra-actions">
                 <FavButton />
-                {user ? <NotificationBell /> : null}
+                <HeaderBell />
               </span>
               <CartButton />
 
-              {user ? (
-                <UserMenu
-                  name={displayName}
-                  email={user.email}
-                  points={points}
-                  isClient={isClient}
-                  isStaff={isStaff}
-                />
-              ) : (
-                <AuthTrigger />
-              )}
+              <HeaderAccount />
             </>
           ) : null}
         </div>

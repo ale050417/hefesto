@@ -1,33 +1,36 @@
-import { cookies } from "next/headers";
-import { getCurrentUser } from "@/core/auth/session";
+"use client";
+
+import { useEffect } from "react";
 import { WishlistLoader } from "@/features/wishlist/components/wishlist-loader";
+import { cargarSesionTienda, useSesionTienda } from "../sesion-tienda";
 import { SessionGuard } from "./session-guard";
 
 /**
- * Resuelve de quién es la sesión y monta el guardián.
+ * Averigua de quién es la sesión y monta el guardián del carrito y los
+ * favoritos.
  *
- * Va en su propio componente async (dentro de un Suspense) para no frenar el
- * render del layout: si el layout entero esperara a `getCurrentUser`, el Header
- * y la página dejarían de armarse en paralelo y se le sumaría latencia a cada
- * pantalla.
- *
- * `undefined` = "no pudimos verificar la sesión": hay cookie de Supabase pero no
- * se resolvió el usuario (servicio caído, token sin refrescar). Ahí el guardián
- * NO limpia nada; borrarle el carrito a alguien que sigue logueado por una
- * caída ajena sería peor que el problema que esto resuelve.
+ * Se resuelve en el navegador (2026-12-25): cuando lo hacía el layout, leer la
+ * cookie obligaba a rearmar TODAS las páginas de la tienda en cada visita, y eso
+ * fue lo que agotó la CPU de Vercel.
  */
-export async function SessionGuardMount() {
-  const [user, jar] = await Promise.all([getCurrentUser(), cookies()]);
-  const hayCookieDeSesion = jar
-    .getAll()
-    .some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"));
-  const userId = user?.id ?? (hayCookieDeSesion ? undefined : null);
+export function SessionGuardMount() {
+  const sesion = useSesionTienda((s) => s.sesion);
+  useEffect(() => {
+    void cargarSesionTienda();
+    // Volver con "atrás" puede revivir la página de antes de cerrar sesión.
+    const alVolver = (e: PageTransitionEvent) => {
+      if (e.persisted) void cargarSesionTienda();
+    };
+    window.addEventListener("pageshow", alVolver);
+    return () => window.removeEventListener("pageshow", alVolver);
+  }, []);
 
+  const userId = sesion === undefined ? undefined : (sesion?.id ?? null);
   return (
     <>
       <SessionGuard userId={userId} />
       {/* Los favoritos también son de esta sesión: se recargan cuando cambia
-          el usuario, incluso si el login no recargó la página. */}
+          el usuario. */}
       <WishlistLoader userId={userId} />
     </>
   );

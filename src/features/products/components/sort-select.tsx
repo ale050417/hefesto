@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { PRODUCT_SORTS } from "../schemas";
 
 const sortLabels: Record<(typeof PRODUCT_SORTS)[number], string> = {
@@ -10,12 +10,17 @@ const sortLabels: Record<(typeof PRODUCT_SORTS)[number], string> = {
   name: "Nombre (A-Z)",
 };
 
-export function SortSelect({ sort }: { sort: string }) {
+export function SortSelect({
+  sort,
+  params: actuales,
+}: {
+  sort: string;
+  params: Record<string, string>;
+}) {
   const router = useRouter();
-  const sp = useSearchParams();
 
   function onChange(value: string) {
-    const params = new URLSearchParams(sp.toString());
+    const params = new URLSearchParams(actuales);
     params.set("sort", value);
     params.delete("page");
     router.push(`/catalogo?${params.toString()}`);

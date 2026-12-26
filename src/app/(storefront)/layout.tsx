@@ -19,11 +19,10 @@ export default function StorefrontLayout({
   return (
     <div className="flex min-h-dvh flex-col">
       {/* Carrito y favoritos son de QUIEN inició sesión: si cambia el usuario o
-          se cierra sesión, se limpia todo lo guardado en el navegador. En
-          Suspense para no frenar el resto del layout. */}
-      <Suspense fallback={null}>
-        <SessionGuardMount />
-      </Suspense>
+          se cierra sesión, se limpia todo lo guardado en el navegador.
+          OJO: este layout no puede leer cookies ni headers (ni acá ni en lo que
+          monta): con eso alcanza para que ninguna página salga de la CDN. */}
+      <SessionGuardMount />
       {/* useSearchParams necesita Suspense en el layout (Next 15+). */}
       <Suspense fallback={null}>
         <ScrollToTopOnNavigate />

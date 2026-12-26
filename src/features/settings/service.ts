@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
+import { acortarCache, TAG_TIENDA, TIENDA_SEGUNDOS } from "@/core/cache/tienda";
 import {
   createInviteToken,
   createLoginToken,
@@ -35,47 +36,57 @@ import type {
   TeamMember,
 } from "./types";
 
-// Marca (logo, nombre, redes…) del shell público. Cacheada 60 s CROSS-request
-// con unstable_cache. Antes era React cache(), que solo deduplica DENTRO de un
-// request → golpeaba la DB en CADA visita de CADA página y saturaba el pooler.
-// El admin ve sus cambios propagados en ≤60 s, igual que la vidriera.
-export const getBrandSettings = unstable_cache(
-  async (): Promise<BrandSettings> => {
-    // Resiliente: si la consulta falla (p. ej. una columna nueva todavía sin
-    // migrar, o la DB no responde), devolvemos los valores por defecto en vez de
-    // tirar toda la tienda/preview. Degrada, no cae (mismo criterio que el resto).
-    const s = await getSettings().catch((error) => {
-      console.error("[settings] getBrandSettings falló, uso defaults:", error);
-      return null;
-    });
-    return {
-      logoUrl: s?.logoUrl ?? null,
-      heroImageUrl: s?.heroImageUrl ?? null,
-      storeName: s?.storeName ?? null,
-      slogan: s?.slogan ?? null,
-      whatsapp: s?.whatsapp ?? null,
-      instagram: s?.instagram ?? null,
-      facebook: s?.facebook ?? null,
-      contactEmail: s?.contactEmail ?? null,
-      businessMode: s?.businessMode === "vidriera" ? "vidriera" : "checkout",
-      accentColor: s?.accentColor ?? null,
-      season: s?.season ?? "none",
-      seasonDeco: s?.seasonDeco ?? false,
-      seasonIntensity: s?.seasonIntensity ?? 16,
-      seasonDurationSec: s?.seasonDurationSec ?? 0,
-      homeSections: s?.homeSections ?? null,
-      trustBar: s?.trustBar ?? null,
-      faq: s?.faq ?? null,
-      gallery: s?.gallery ?? null,
-      bannerIntervalSec: s?.bannerIntervalSec ?? 5,
-    };
-  },
+// Marca (logo, nombre, redes…) del shell público, cacheada entre visitas. La lee
+// el layout de TODAS las páginas de la tienda: su etiqueta es la que las vence
+// (ver core/cache/tienda.ts). Los errores NO se guardan: por eso el respaldo se
+// arma afuera, en getBrandSettings.
+const leerMarca = unstable_cache(
+  async (): Promise<BrandSettings> => toBrand(await getSettings()),
   ["brand-settings-public"],
-  { revalidate: 60 },
+  { revalidate: TIENDA_SEGUNDOS, tags: [TAG_TIENDA] },
 );
 
+function toBrand(s: Awaited<ReturnType<typeof getSettings>>): BrandSettings {
+  return {
+    logoUrl: s?.logoUrl ?? null,
+    heroImageUrl: s?.heroImageUrl ?? null,
+    storeName: s?.storeName ?? null,
+    slogan: s?.slogan ?? null,
+    whatsapp: s?.whatsapp ?? null,
+    instagram: s?.instagram ?? null,
+    facebook: s?.facebook ?? null,
+    contactEmail: s?.contactEmail ?? null,
+    businessMode: s?.businessMode === "vidriera" ? "vidriera" : "checkout",
+    accentColor: s?.accentColor ?? null,
+    season: s?.season ?? "none",
+    seasonDeco: s?.seasonDeco ?? false,
+    seasonIntensity: s?.seasonIntensity ?? 16,
+    seasonDurationSec: s?.seasonDurationSec ?? 0,
+    homeSections: s?.homeSections ?? null,
+    trustBar: s?.trustBar ?? null,
+    faq: s?.faq ?? null,
+    gallery: s?.gallery ?? null,
+    bannerIntervalSec: s?.bannerIntervalSec ?? 5,
+  };
+}
+
+/**
+ * Resiliente: si la consulta falla (p. ej. una columna nueva todavía sin
+ * migrar, o la DB no responde), devolvemos los valores por defecto en vez de
+ * tirar toda la tienda/preview. Degrada, no cae.
+ */
+export async function getBrandSettings(): Promise<BrandSettings> {
+  try {
+    return await leerMarca();
+  } catch (error) {
+    console.error("[settings] getBrandSettings falló, uso defaults:", error);
+    await acortarCache();
+    return toBrand(null);
+  }
+}
+
 // Info del footer (incluye description y addressText, que no van en la marca).
-// Cacheada 60 s como el resto del shell; separada de getBusinessSettings, que el
+// Cacheada como el resto del shell; separada de getBusinessSettings, que el
 // admin necesita fresca.
 export const getPublicStoreInfo = unstable_cache(
   async () => {
@@ -92,7 +103,7 @@ export const getPublicStoreInfo = unstable_cache(
     };
   },
   ["public-store-info"],
-  { revalidate: 60 },
+  { revalidate: TIENDA_SEGUNDOS, tags: [TAG_TIENDA] },
 );
 
 // Configuración completa (para el panel del admin).
@@ -573,13 +584,22 @@ export async function saveAppearance(patch: AppearancePatch): Promise<void> {
 
 /* ---------- Banners ---------- */
 
-export const getActiveBanners = unstable_cache(
-  async (): Promise<StoreBanner[]> => {
-    return listActiveBanners();
-  },
+const leerBanners = unstable_cache(
+  async (): Promise<StoreBanner[]> => listActiveBanners(),
   ["active-banners-public"],
-  { revalidate: 60 },
+  { revalidate: TIENDA_SEGUNDOS, tags: [TAG_TIENDA] },
 );
+
+/** Banners de la portada; si la base falla, ninguno (y por pocos segundos). */
+export async function getActiveBanners(): Promise<StoreBanner[]> {
+  try {
+    return await leerBanners();
+  } catch (error) {
+    console.error("[settings] no se pudieron leer los banners:", error);
+    await acortarCache();
+    return [];
+  }
+}
 
 export async function getAllBanners(): Promise<StoreBanner[]> {
   return listBanners();
