@@ -15,6 +15,10 @@ void main() {
       'material': 'PLA',
       'grams': 30.0,
       'printMinutes': 60,
+      'bulkPrice': null,
+      'bulkFrom': null,
+      'dimensions': '',
+      'deliveryTime': '',
     });
     final q = Consulta.fromJson({
       'id': 'c1',
@@ -29,5 +33,23 @@ void main() {
     });
     expect(q.orderTotal, 16000);
     expect(q.extraItems.single.hasCost, isTrue);
+  });
+
+  test('cada producto guarda su demora, sus medidas y su precio por mayor', () {
+    final e = ConsultaExtraItem.fromJson(const {
+      'title': 'Figura',
+      'quantity': 1,
+      'unitPrice': 9000,
+      'unitCost': 100,
+      'bulkPrice': 7000,
+      'bulkFrom': 5,
+      'dimensions': '15 cm',
+      'deliveryTime': '7 días',
+    });
+    // Editar la cotización no puede perder lo que ya estaba cargado.
+    expect(e.toJson(), containsPair('bulkPrice', 7000.0));
+    expect(e.toJson(), containsPair('bulkFrom', 5));
+    expect(e.toJson(), containsPair('dimensions', '15 cm'));
+    expect(e.toJson(), containsPair('deliveryTime', '7 días'));
   });
 }

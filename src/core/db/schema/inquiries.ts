@@ -29,6 +29,12 @@ export type InquiryExtraItem = {
   material: string | null;
   grams: number;
   printMinutes: number;
+  // Propios de ESTE producto (arreglo de Agustín, 2026-12-22). Opcionales: las
+  // cotizaciones de antes no los tienen.
+  bulkPrice?: number | null;
+  bulkFrom?: number | null;
+  dimensions?: string | null;
+  deliveryTime?: string | null;
   /** Pedido de este producto (pendiente de pago hasta que el cliente seña). */
   saleId: string | null;
 };

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../core/widgets/common.dart';
 import '../analisis/ar_number.dart';
 import '../calculadora/price_estimator_sheet.dart';
+import '../filamentos/shared_widgets.dart';
 import 'consulta_product_picker.dart';
 import 'consultas_models.dart';
 
@@ -23,6 +24,10 @@ class _State extends State<ConsultaExtraItemScreen> {
   late final TextEditingController _title;
   late final TextEditingController _qty;
   late final TextEditingController _price;
+  late final TextEditingController _delivery;
+  late final TextEditingController _dimensions;
+  late final TextEditingController _bulkPrice;
+  late final TextEditingController _bulkFrom;
   RespuestaCalc? _calc;
   double? _unitCost;
   String? _error;
@@ -34,15 +39,19 @@ class _State extends State<ConsultaExtraItemScreen> {
     _title = TextEditingController(text: i?.title ?? '');
     _qty = TextEditingController(text: '${i?.quantity ?? 1}');
     _price = TextEditingController(text: i == null ? '' : arEditText(i.unitPrice));
+    _delivery = TextEditingController(text: i?.deliveryTime ?? '');
+    _dimensions = TextEditingController(text: i?.dimensions ?? '');
+    _bulkPrice = TextEditingController(text: i?.bulkPrice == null ? '' : arEditText(i!.bulkPrice!));
+    _bulkFrom = TextEditingController(text: i?.bulkFrom?.toString() ?? '');
     _calc = i?.calc;
     _unitCost = i?.unitCost;
   }
 
   @override
   void dispose() {
-    _title.dispose();
-    _qty.dispose();
-    _price.dispose();
+    for (final c in [_title, _qty, _price, _delivery, _dimensions, _bulkPrice, _bulkFrom]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -56,6 +65,12 @@ class _State extends State<ConsultaExtraItemScreen> {
       _title.text = pick.option.label == null ? pick.product.name : '${pick.product.name} (${pick.option.label})';
       _price.text = arEditText(pick.option.unitPrice);
       _calc = pick.product.calcFor(pick.option);
+      // Lo cargado antes era de otra pieza: vale la ficha nueva.
+      String cut(String? s, int max) => s == null ? '' : (s.length > max ? s.substring(0, max) : s);
+      _dimensions.text = cut(pick.product.dimensions, 300);
+      _delivery.text = cut(pick.product.deliveryTime, 120);
+      _bulkPrice.clear();
+      _bulkFrom.clear();
       _unitCost = null;
       _error = null;
     });
@@ -82,12 +97,19 @@ class _State extends State<ConsultaExtraItemScreen> {
     final title = _title.text.trim();
     final qty = int.tryParse(_qty.text.trim()) ?? 0;
     final price = parseArNumber(_price.text);
+    final bulkPrice = parseArNumber(_bulkPrice.text);
+    final bulkFrom = int.tryParse(_bulkFrom.text.trim());
+    final hasBulk = _bulkPrice.text.trim().isNotEmpty || _bulkFrom.text.trim().isNotEmpty;
     final item = ConsultaExtraItem(
       title: title,
       quantity: qty,
       unitPrice: price ?? 0,
       calc: _calc,
       unitCost: _unitCost,
+      bulkPrice: hasBulk ? bulkPrice : null,
+      bulkFrom: hasBulk ? bulkFrom : null,
+      dimensions: _dimensions.text.trim(),
+      deliveryTime: _delivery.text.trim(),
     );
     final error = title.isEmpty
         ? 'Poné qué es el producto.'
@@ -99,7 +121,9 @@ class _State extends State<ConsultaExtraItemScreen> {
                     ? 'Poné el precio por unidad.'
                     : !item.hasCost
                         ? 'Elegilo de la tienda o calculá el precio: así queda el costo del pedido.'
-                        : null;
+                        : hasBulk && (bulkPrice == null || bulkPrice <= 0 || bulkFrom == null || bulkFrom < 2)
+                            ? 'Para el precio por cantidad poné el precio y desde cuántas unidades (2 o más).'
+                            : null;
     if (error != null) {
       setState(() => _error = error);
       return;
@@ -147,6 +171,36 @@ class _State extends State<ConsultaExtraItemScreen> {
                 icon: const Icon(Icons.calculate_outlined, size: 18),
                 label: Text(_calc != null ? 'Volver a calcular' : 'Calcular precio'),
               ),
+            ),
+            const SizedBox(height: 18),
+            TextField(
+              controller: _delivery,
+              inputFormatters: [LengthLimitingTextInputFormatter(120)],
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Demora', hintText: 'Ej: 5 días hábiles'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _dimensions,
+              inputFormatters: [LengthLimitingTextInputFormatter(300)],
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Medidas', hintText: 'Ej: 12 × 8 × 5 cm'),
+            ),
+            const SizedBox(height: 18),
+            const SectionLabel('Precio por cantidad (opcional)'),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _bulkPrice,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [ArNumberInputFormatter()],
+              decoration: const InputDecoration(labelText: 'Precio por unidad comprando más'),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _bulkFrom,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
+              decoration: const InputDecoration(labelText: 'A partir de cuántas unidades', suffixText: 'u.'),
             ),
             if (_error != null) ...[
               const SizedBox(height: 12),

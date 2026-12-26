@@ -284,6 +284,10 @@ export async function answerInquiry(
         material: e.material,
         grams: e.grams ?? 0,
         printMinutes: e.printMinutes ?? 0,
+        bulkPrice: e.bulkPrice,
+        bulkFrom: e.bulkFrom,
+        dimensions: e.dimensions,
+        deliveryTime: e.deliveryTime,
       };
       const extraSale = await createInquirySale(
         extraQuoted(before, item),

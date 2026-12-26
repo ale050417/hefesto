@@ -52,7 +52,7 @@ import {
 import { chatPreview } from "./chat";
 import { answerInquiry, changeInquiryStatus, deleteInquiry } from "./flow";
 import * as repo from "./repository";
-import type { InquiryAnswerInput } from "./schemas";
+import { inquiryExtraItemSchema, type InquiryAnswerInput } from "./schemas";
 
 const operador = { id: "op", name: "Agustín" };
 const vendedora = { id: "ve", name: "Antonella" };
@@ -351,7 +351,32 @@ describe("varios productos en una cotización (arreglo de Agustín)", () => {
     material: "PLA",
     grams: 120,
     printMinutes: 300,
+    bulkPrice: 7500,
+    bulkFrom: 10,
+    dimensions: "12 cm",
+    deliveryTime: "7 días",
   };
+
+  it("acepta un producto de la app vieja, sin los datos por producto", () => {
+    const viejo = {
+      title: "Chop",
+      quantity: 1,
+      unitPrice: 9000,
+      material: "PLA",
+      grams: 10,
+      printMinutes: 20,
+    };
+    expect(inquiryExtraItemSchema.parse(viejo)).toMatchObject({
+      bulkPrice: null,
+      bulkFrom: null,
+      dimensions: null,
+      deliveryTime: null,
+    });
+    // Precio por mayor sin decir desde cuántas: no se puede ofrecer.
+    expect(
+      inquiryExtraItemSchema.safeParse({ ...viejo, bulkPrice: 5 }).success,
+    ).toBe(false);
+  });
 
   it("crea un pedido por producto y los guarda con su pedido", async () => {
     mocked(repo.findInquiryById).mockResolvedValue(pending as never);

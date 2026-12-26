@@ -68,4 +68,40 @@ describe("mensaje con varios productos", () => {
     expect(text).toContain("* Pokémon (x3): $");
     expect(text).toMatch(/Total: \$\s?16\.000/);
   });
+
+  it("cada producto lleva su precio por mayor, sus medidas y su demora", () => {
+    const text = buildInquiryMessage(
+      {
+        title: "Llavero",
+        quantity: 20,
+        unitPrice: 2500,
+        bulkPrice: 1950,
+        bulkFrom: 10,
+        dimensions: "6,5 x 6,2 cm",
+        deliveryTime: "2 a 4 días",
+        extraItems: [
+          {
+            title: "Figura",
+            quantity: 1,
+            unitPrice: 9000,
+            bulkPrice: 7000,
+            bulkFrom: 5,
+            dimensions: "Alto: 15 cm",
+            deliveryTime: "7 días",
+          },
+          { title: "Imán", quantity: 1, unitPrice: 800 },
+        ],
+      },
+      DEFAULT_QUOTE_DEFAULTS,
+    );
+    expect(text).toContain("* Llavero (A partir de 10 unidades): $ 1.950 c/u");
+    expect(text).toContain("* Figura (A partir de 5 unidades): $ 7.000 c/u");
+    expect(text).toContain("* Llavero: 6,5 x 6,2 cm\n* Figura: Alto: 15 cm");
+    expect(text).toContain(
+      "⏱ DEMORA ESTIMADA\n* Llavero: 2 a 4 días\n* Figura: 7 días",
+    );
+    // Sin datos propios no se inventa ningún renglón.
+    expect(text).not.toContain("Imán: \n");
+    expect(text).toMatch(/Total: \$\s?59\.800/);
+  });
 });

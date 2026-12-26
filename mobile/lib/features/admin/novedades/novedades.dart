@@ -37,6 +37,16 @@ class NovedadRelease {
 
 /// De la más nueva a la más vieja.
 const novedades = [
+  NovedadRelease('2026-12-25', [
+    NovedadStep(
+      Icons.request_quote_outlined,
+      'Cada producto con sus datos en la cotización',
+      'Al agregar otro producto, ahora cargás su demora, sus medidas y su precio por cantidad. '
+          'En el mensaje, cada dato sale con el nombre de su producto.',
+      module: 'consultas',
+      action: 'editar',
+    ),
+  ]),
   NovedadRelease('2026-12-21', [
     NovedadStep(
       Icons.share_rounded,

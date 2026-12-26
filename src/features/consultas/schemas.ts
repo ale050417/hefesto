@@ -109,6 +109,12 @@ const optAmount = z.preprocess(
   z.coerce.number().min(0).max(1_000_000).nullable(),
 );
 
+/** "A partir de cuántas unidades" vale el precio por cantidad. */
+const optBulkFrom = z.preprocess(
+  (v) => (v === "" || v == null ? null : v),
+  z.coerce.number().int().min(2, "Mínimo 2 unidades.").max(9999).nullable(),
+);
+
 /** Lo que carga atención al cliente. */
 export const inquiryCreateSchema = z.object({
   customerName: z
@@ -161,6 +167,11 @@ export const inquiryExtraItemSchema = z
     material: optText(60),
     grams: optAmount,
     printMinutes: optAmount,
+    // Opcionales: la app de antes de la 1.4.2 no los manda.
+    bulkPrice: optMoney.optional().transform((v) => v ?? null),
+    bulkFrom: optBulkFrom.optional().transform((v) => v ?? null),
+    dimensions: optText(300),
+    deliveryTime: optText(120),
   })
   .refine(
     (v) =>
@@ -172,7 +183,11 @@ export const inquiryExtraItemSchema = z
       message:
         "A cada producto calculale el precio con la calculadora (o elegilo de los cargados).",
     },
-  );
+  )
+  .refine((v) => (v.bulkPrice == null) === (v.bulkFrom == null), {
+    path: ["bulkFrom"],
+    message: "Para el precio por cantidad poné el precio y desde cuántas.",
+  });
 export type InquiryExtraItemInput = z.infer<typeof inquiryExtraItemSchema>;
 
 /** Lo que responde el operador. */
@@ -195,10 +210,7 @@ export const inquiryAnswerSchema = z
     grams: optAmount,
     printMinutes: optAmount,
     bulkPrice: optMoney,
-    bulkFrom: z.preprocess(
-      (v) => (v === "" || v == null ? null : v),
-      z.coerce.number().int().min(2, "Mínimo 2 unidades.").max(9999).nullable(),
-    ),
+    bulkFrom: optBulkFrom,
     dimensions: optText(300),
     colors: optText(300),
     deliveryTime: optText(120),

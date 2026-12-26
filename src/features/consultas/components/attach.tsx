@@ -65,7 +65,13 @@ export async function uploadToInquiry(
 }
 
 /** Botón "Adjuntar" de una consulta ya cargada (fotos, audios, PDF). */
-export function AttachButton({ inquiryId }: { inquiryId: string }) {
+export function AttachButton({
+  inquiryId,
+  label = "Adjuntar foto o audio",
+}: {
+  inquiryId: string;
+  label?: string;
+}) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -110,7 +116,7 @@ export function AttachButton({ inquiryId }: { inquiryId: string }) {
         disabled={busy}
         onClick={() => ref.current?.click()}
       >
-        Adjuntar foto o audio
+        {label}
       </button>
     </>
   );

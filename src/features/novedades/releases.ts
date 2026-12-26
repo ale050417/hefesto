@@ -22,6 +22,23 @@ export type Release = { id: string; steps: NovedadStep[] };
 /** De la más nueva a la más vieja. */
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-25",
+    steps: [
+      {
+        title: "Cada producto con sus datos en la cotización",
+        body: "Al agregar otro producto, ahora cargás su demora, sus medidas y su precio por cantidad. En el mensaje, cada dato sale con el nombre de su producto.",
+        href: "/admin/consultas",
+        perm: ["consultas", "editar"],
+      },
+      {
+        title: "Fotos y videos desde la cotización",
+        body: "Mientras armás la cotización podés tocar «Adjuntar fotos o videos». Quedan en la consulta, listos para mandárselos al cliente.",
+        href: "/admin/consultas",
+        perm: ["consultas", "editar"],
+      },
+    ],
+  },
+  {
     id: "2026-12-24",
     steps: [
       {

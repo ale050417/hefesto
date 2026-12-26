@@ -28,7 +28,9 @@ void main() {
   });
 
   test('quien no cotiza ni ve pedidos no recibe esos pasos', () {
-    final titles = [for (final s in pendingNovedades(novedades, null, seller)) s.title];
+    // La guía del 21/12, que mezcla pasos para todos y pasos con permiso.
+    final guia = [for (final r in novedades) if (r.id == '2026-12-21') r];
+    final titles = [for (final s in pendingNovedades(guia, null, seller)) s.title];
     expect(titles, contains('Reenviá los videos por WhatsApp'));
     expect(titles, isNot(contains('Recordatorios de demora')));
     expect(titles, isNot(contains('Pedidos archivados')));

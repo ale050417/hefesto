@@ -24,8 +24,10 @@ import {
   extraRowsForMessage,
   extraRowsFrom,
   extraRowsPayload,
+  PieceFields,
   type ExtraRow,
 } from "./extra-items";
+import { AttachButton } from "./attach";
 import { ProductPicker } from "./product-picker";
 
 const numOrNull = (s: string) => {
@@ -317,6 +319,18 @@ export function AnswerForm({
         )}
       </div>
 
+      <PieceFields
+        id="ans"
+        value={{ bulkPrice, bulkFrom, dimensions, deliveryTime }}
+        errors={errors}
+        onChange={(p) => {
+          if (p.bulkPrice != null) setBulkPrice(p.bulkPrice);
+          if (p.bulkFrom != null) setBulkFrom(p.bulkFrom);
+          if (p.dimensions != null) setDimensions(p.dimensions);
+          if (p.deliveryTime != null) setDeliveryTime(p.deliveryTime);
+        }}
+      />
+
       <ExtraItems
         rows={extras}
         onChange={setExtras}
@@ -324,66 +338,6 @@ export function AnswerForm({
         estimator={estimator}
         errors={errors}
       />
-
-      <div className="grid-2">
-        <div className="field">
-          <label htmlFor="ans-delivery">Demora estimada</label>
-          <input
-            id="ans-delivery"
-            className="input"
-            value={deliveryTime}
-            maxLength={120}
-            placeholder="Ej.: 3 a 5 días hábiles"
-            onChange={(e) => setDeliveryTime(e.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="ans-dims">Medidas</label>
-          <input
-            id="ans-dims"
-            className="input"
-            value={dimensions}
-            maxLength={300}
-            placeholder="Ej.: Alto: 9 cm, Ancho: 5 cm"
-            onChange={(e) => setDimensions(e.target.value)}
-          />
-        </div>
-      </div>
-
-      <div className="grid-2">
-        <div className={`field ${errors.bulkPrice ? "invalid" : ""}`}>
-          <label htmlFor="ans-bulk">Precio por cantidad (opcional)</label>
-          <input
-            id="ans-bulk"
-            className="input"
-            type="number"
-            inputMode="decimal"
-            min={0}
-            value={bulkPrice}
-            placeholder="$ c/u"
-            onChange={(e) => setBulkPrice(e.target.value)}
-          />
-          {errors.bulkPrice ? (
-            <p className="field-error">{errors.bulkPrice}</p>
-          ) : null}
-        </div>
-        <div className={`field ${errors.bulkFrom ? "invalid" : ""}`}>
-          <label htmlFor="ans-bulk-from">A partir de cuántas unidades</label>
-          <input
-            id="ans-bulk-from"
-            className="input"
-            type="number"
-            inputMode="numeric"
-            min={2}
-            value={bulkFrom}
-            placeholder="Ej.: 10"
-            onChange={(e) => setBulkFrom(e.target.value)}
-          />
-          {errors.bulkFrom ? (
-            <p className="field-error">{errors.bulkFrom}</p>
-          ) : null}
-        </div>
-      </div>
 
       <div className="field">
         <label htmlFor="ans-colors">Colores</label>
@@ -395,6 +349,20 @@ export function AnswerForm({
           placeholder="Ej.: Blanco, Negro"
           onChange={(e) => setColors(e.target.value)}
         />
+      </div>
+
+      <div className="field">
+        <label>Fotos y videos para el cliente (opcional)</label>
+        <div>
+          <AttachButton
+            inquiryId={inquiry.id}
+            label="Adjuntar fotos o videos"
+          />
+        </div>
+        <p className="text-faint text-xs">
+          Quedan en la consulta, para mandárselos al cliente junto con el
+          mensaje. Un video de más de 4 MB va por el chat (hasta 30 segundos).
+        </p>
       </div>
 
       <div className={`field ${errors.message ? "invalid" : ""}`}>

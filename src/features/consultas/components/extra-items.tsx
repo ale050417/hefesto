@@ -20,6 +20,10 @@ export type ExtraRow = {
     printMinutes: number;
   } | null;
   unitCost: number | null;
+  bulkPrice: string;
+  bulkFrom: string;
+  dimensions: string;
+  deliveryTime: string;
 };
 
 let seq = 0;
@@ -30,6 +34,10 @@ export const newExtraRow = (): ExtraRow => ({
   price: "",
   calc: null,
   unitCost: null,
+  bulkPrice: "",
+  bulkFrom: "",
+  dimensions: "",
+  deliveryTime: "",
 });
 
 /** Lo guardado → filas editables. */
@@ -49,6 +57,10 @@ export function extraRowsFrom(items: InquiryExtraItem[]): ExtraRow[] {
           }
         : null,
     unitCost: it.unitCost,
+    bulkPrice: it.bulkPrice != null ? String(it.bulkPrice) : "",
+    bulkFrom: it.bulkFrom != null ? String(it.bulkFrom) : "",
+    dimensions: it.dimensions ?? "",
+    deliveryTime: it.deliveryTime ?? "",
   }));
 }
 
@@ -68,6 +80,10 @@ export function extraRowsPayload(rows: ExtraRow[]) {
     material: r.calc?.material ?? null,
     grams: r.calc?.grams ?? null,
     printMinutes: r.calc?.printMinutes ?? null,
+    bulkPrice: r.bulkPrice,
+    bulkFrom: r.bulkFrom,
+    dimensions: r.dimensions,
+    deliveryTime: r.deliveryTime,
   }));
 }
 
@@ -79,7 +95,94 @@ export function extraRowsForMessage(rows: ExtraRow[]) {
       title: r.title.trim(),
       quantity: Math.max(1, Math.round(num(r.quantity) ?? 1)),
       unitPrice: num(r.price)!,
+      bulkPrice: num(r.bulkPrice),
+      bulkFrom: num(r.bulkFrom),
+      dimensions: r.dimensions,
+      deliveryTime: r.deliveryTime,
     }));
+}
+
+/** Demora, medidas y precio por cantidad: cada producto tiene los suyos. */
+type PieceData = Pick<
+  ExtraRow,
+  "bulkPrice" | "bulkFrom" | "dimensions" | "deliveryTime"
+>;
+
+export function PieceFields({
+  id,
+  value,
+  onChange,
+  errors = {},
+}: {
+  id: string;
+  value: PieceData;
+  onChange: (patch: Partial<PieceData>) => void;
+  errors?: { bulkPrice?: string; bulkFrom?: string };
+}) {
+  return (
+    <>
+      <div className="grid-2">
+        <div className="field">
+          <label htmlFor={`${id}-delivery`}>Demora estimada</label>
+          <input
+            id={`${id}-delivery`}
+            className="input"
+            value={value.deliveryTime}
+            maxLength={120}
+            placeholder="Ej.: 3 a 5 días hábiles"
+            onChange={(e) => onChange({ deliveryTime: e.target.value })}
+          />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-dims`}>Medidas</label>
+          <input
+            id={`${id}-dims`}
+            className="input"
+            value={value.dimensions}
+            maxLength={300}
+            placeholder="Ej.: Alto: 9 cm, Ancho: 5 cm"
+            onChange={(e) => onChange({ dimensions: e.target.value })}
+          />
+        </div>
+      </div>
+      <div className="grid-2">
+        <div className={`field ${errors.bulkPrice ? "invalid" : ""}`}>
+          <label htmlFor={`${id}-bulk`}>Precio por cantidad (opcional)</label>
+          <input
+            id={`${id}-bulk`}
+            className="input"
+            type="number"
+            inputMode="decimal"
+            min={0}
+            value={value.bulkPrice}
+            placeholder="$ c/u"
+            onChange={(e) => onChange({ bulkPrice: e.target.value })}
+          />
+          {errors.bulkPrice ? (
+            <p className="field-error">{errors.bulkPrice}</p>
+          ) : null}
+        </div>
+        <div className={`field ${errors.bulkFrom ? "invalid" : ""}`}>
+          <label htmlFor={`${id}-bulk-from`}>
+            A partir de cuántas unidades
+          </label>
+          <input
+            id={`${id}-bulk-from`}
+            className="input"
+            type="number"
+            inputMode="numeric"
+            min={2}
+            value={value.bulkFrom}
+            placeholder="Ej.: 10"
+            onChange={(e) => onChange({ bulkFrom: e.target.value })}
+          />
+          {errors.bulkFrom ? (
+            <p className="field-error">{errors.bulkFrom}</p>
+          ) : null}
+        </div>
+      </div>
+    </>
+  );
 }
 
 /**
@@ -140,6 +243,11 @@ export function ExtraItems({
                         }
                       : null,
                     unitCost: null,
+                    // Lo cargado antes era de otra pieza: vale la ficha nueva.
+                    bulkPrice: "",
+                    bulkFrom: "",
+                    dimensions: (p.dimensions ?? "").slice(0, 300),
+                    deliveryTime: (p.deliveryTime ?? "").slice(0, 120),
                   })
                 }
               />
@@ -221,6 +329,11 @@ export function ExtraItems({
                 </p>
               ) : null}
             </div>
+            <PieceFields
+              id={r.key}
+              value={r}
+              onChange={(patch) => update(i, patch)}
+            />
           </div>
         );
       })}

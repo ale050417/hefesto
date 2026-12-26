@@ -511,7 +511,18 @@ class ConsultaExtraItem {
     required this.unitPrice,
     this.calc,
     this.unitCost,
+    this.bulkPrice,
+    this.bulkFrom,
+    this.dimensions = '',
+    this.deliveryTime = '',
   });
+
+  /// Propios de ESTE producto (arreglo de Agustín, 2026-12-22): precio por
+  /// mayor y desde cuántas unidades (van juntos), medidas y demora.
+  final double? bulkPrice;
+  final int? bulkFrom;
+  final String dimensions;
+  final String deliveryTime;
 
   final String title;
   final int quantity;
@@ -538,6 +549,10 @@ class ConsultaExtraItem {
       unitPrice: numOf(j['unitPrice']),
       calc: calc.isComplete ? calc : null,
       unitCost: j['unitCost'] == null ? null : numOf(j['unitCost']),
+      bulkPrice: j['bulkPrice'] == null ? null : numOf(j['bulkPrice']),
+      bulkFrom: j['bulkFrom'] == null ? null : intOf(j['bulkFrom']),
+      dimensions: strOrNull(j['dimensions']) ?? '',
+      deliveryTime: strOrNull(j['deliveryTime']) ?? '',
     );
   }
 
@@ -550,6 +565,10 @@ class ConsultaExtraItem {
         'material': calc?.material,
         'grams': calc?.grams,
         'printMinutes': calc?.printMinutes,
+        'bulkPrice': bulkPrice,
+        'bulkFrom': bulkFrom,
+        'dimensions': dimensions.trim(),
+        'deliveryTime': deliveryTime.trim(),
       };
 }
 
