@@ -9,6 +9,7 @@ import 'core/app_frame.dart';
 import 'core/config.dart';
 import 'core/providers.dart';
 import 'core/push/native_push.dart';
+import 'core/splash/intro_splash.dart';
 import 'core/theme/app_theme.dart';
 import 'router.dart';
 
@@ -96,11 +97,17 @@ class _HefestoAppState extends ConsumerState<HefestoApp> {
       // producto) y con un modal abierto.
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: AppTheme.overlayOf(mode),
-        // La llave hace que lo que usa el acento sin pasar por el tema también
-        // se vuelva a dibujar cuando cambia.
-        child: KeyedSubtree(
-          key: ValueKey('accent-${accent?.toARGB32() ?? 0}'),
-          child: appFrameBuilder(context, child),
+        // Entrada animada al abrir la app: va encima mientras la app carga
+        // por detrás. Queda FUERA de la llave del acento, así no se repite
+        // cuando llega el color de la tienda.
+        child: IntroSplash(
+          accent: Brand.gold,
+          // La llave hace que lo que usa el acento sin pasar por el tema
+          // también se vuelva a dibujar cuando cambia.
+          child: KeyedSubtree(
+            key: ValueKey('accent-${accent?.toARGB32() ?? 0}'),
+            child: appFrameBuilder(context, child),
+          ),
         ),
       ),
     );
