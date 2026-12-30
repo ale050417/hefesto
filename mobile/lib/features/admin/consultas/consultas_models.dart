@@ -783,6 +783,18 @@ class ConsultaProduct {
       );
 }
 
+/// Qué va en "Medidas" y "Colores" al cotizar ESE tamaño (espejo de
+/// `optionTexts` del servidor; arreglo de Agustín, 2026-12-26). El tamaño
+/// elegido va adelante de las medidas; una combinación de colores
+/// ("Rojo + Negro") va a Colores.
+({String dimensions, String colors}) optionTexts(ConsultaProduct p, ConsultaProductOption o) {
+  final label = (o.label ?? '').trim();
+  final dims = p.dimensions ?? '';
+  if (label.isEmpty) return (dimensions: dims, colors: p.colors);
+  if (label.contains(' + ')) return (dimensions: dims, colors: label.split(' + ').join(', '));
+  return (dimensions: [label, if (dims.isNotEmpty) dims].join(' · '), colors: p.colors);
+}
+
 /// Resultado de buscar productos para responder una consulta.
 class ConsultaProductPage {
   const ConsultaProductPage({required this.items, required this.total});

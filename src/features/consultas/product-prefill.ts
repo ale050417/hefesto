@@ -74,6 +74,35 @@ export function inquiryProduct(p: ProductForSale): InquiryProduct {
   };
 }
 
+/** Una combinación de colores ("Rojo + Negro"), no un tamaño. */
+const isColorCombo = (label: string) => label.includes(" + ");
+
+/**
+ * Qué va en "Medidas" y "Colores" al cotizar ESE tamaño (arreglo de Agustín,
+ * 2026-12-26: un chop de 1 litro y uno de 1/2 litro salían con el mismo
+ * texto y no se sabía cuál se había cotizado). El tamaño elegido va adelante
+ * de las medidas; si la opción es una combinación de colores, va a Colores.
+ */
+export function optionTexts(
+  product: Pick<InquiryProduct, "dimensions" | "colors">,
+  option: Pick<InquiryProductOption, "label">,
+): { dimensions: string; colors: string } {
+  const label = (option.label ?? "").trim();
+  if (!label) {
+    return { dimensions: product.dimensions ?? "", colors: product.colors };
+  }
+  if (isColorCombo(label)) {
+    return {
+      dimensions: product.dimensions ?? "",
+      colors: label.split(" + ").join(", "),
+    };
+  }
+  return {
+    dimensions: [label, product.dimensions].filter(Boolean).join(" · "),
+    colors: product.colors,
+  };
+}
+
 /**
  * ¿Alcanza la ficha para costear el pedido? Es la misma regla de
  * `inquiryAnswerSchema`: material y gramos o minutos. Si no alcanza, el

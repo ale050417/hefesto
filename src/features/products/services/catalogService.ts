@@ -48,6 +48,8 @@ import {
   uploadObject,
 } from "@/core/storage";
 import { priceRange } from "../pricing";
+import type { ProductPatches } from "../patches";
+import { resolveProductPatches } from "../patch-lists";
 import { isNewProduct } from "../new-product";
 import {
   productFilterSchema,
@@ -337,6 +339,15 @@ function toRow(input: ProductInput) {
                       (e): e is [string, number] => e[1] != null,
                     ),
                   ),
+                  // Lista general de precios y tope de parches (0097).
+                  ...(input.patches.listId
+                    ? {
+                        listId: input.patches.listId,
+                        ...(input.patches.max
+                          ? { max: input.patches.max }
+                          : {}),
+                      }
+                    : {}),
                 }
               : { mode: "included" as const }
             : null,
@@ -400,7 +411,9 @@ function toVariantRows(variants: ProductInput["variants"]): {
     });
 }
 
-export async function createProduct(input: ProductInput): Promise<Product> {
+export async function createProduct(raw: ProductInput): Promise<Product> {
+  // Con lista general de parches, los precios salen de la lista (no del form).
+  const input = { ...raw, patches: await resolveProductPatches(raw.patches) };
   const slug = await ensureUniqueSlug(input.slug);
   const product = await insertProduct({
     ...toRow(input),
@@ -417,8 +430,9 @@ export async function createProduct(input: ProductInput): Promise<Product> {
 /** Actualiza un producto existente. */
 export async function updateProduct(
   id: string,
-  input: ProductInput,
+  raw: ProductInput,
 ): Promise<Product> {
+  const input = { ...raw, patches: await resolveProductPatches(raw.patches) };
   // extras_cost solo se pisa si el form lo trae (undefined = preservar el valor
   // guardado; así una edición que no toca insumos no los borra).
   const row = await updateProductRow(id, {
@@ -863,6 +877,8 @@ export type ProductForSale = {
   colorPrices: Record<string, number>;
   variants: SaleVariant[];
   categoryName: string | null;
+  /** Parches (null = no lleva): para sumarlos al cargar una venta a mano. */
+  patches?: ProductPatches | null;
   /** Medidas y demora de la ficha: autocompletan la respuesta de una consulta. */
   dimensions?: string | null;
   productionTime?: string | null;
@@ -905,6 +921,7 @@ export async function listProductsForSale(): Promise<ProductForSale[]> {
     colorPrices: p.colorPrices ?? {},
     variants: byProduct.get(p.id) ?? [],
     categoryName: p.categoryName,
+    patches: p.patches ?? null,
     dimensions: p.dimensions,
     productionTime: p.productionTime,
   }));

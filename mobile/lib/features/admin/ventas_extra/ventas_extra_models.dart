@@ -2,6 +2,7 @@
 // Igual que en el resto del panel, el servidor decide y calcula todo (precio de
 // la tienda, carretes, costos, stock); la app arma el borrador y lo muestra.
 
+import '../../../core/api/models.dart' show ProductPatches;
 import '../sale_status.dart';
 
 double _d(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
@@ -105,12 +106,17 @@ class SaleCatalogProduct {
     this.colors = const [],
     this.variants = const [],
     this.options = const [],
+    this.patches,
   });
 
   final String id;
   final String name;
   final String? categoryName;
   final double price;
+
+  /// Parches del producto (null = no lleva). Con "a elección" se marcan al
+  /// cargar la venta y suman al precio (arreglo de Agustín, 2026-12-27).
+  final ProductPatches? patches;
 
   /// Multicolor: la combinación es fija y no se elige color.
   final bool isMulti;
@@ -163,6 +169,7 @@ class SaleCatalogProduct {
             .whereType<Map>()
             .map((e) => SaleCatalogOption.fromJson(Map<String, dynamic>.from(e)))
             .toList(),
+        patches: ProductPatches.fromJson(j['patches']),
       );
 }
 
@@ -222,7 +229,12 @@ class SaleDraftLine {
     this.catalogPrice,
     this.hasStock = false,
     this.unitCost,
+    this.patches = const [],
   });
+
+  /// Dónde va cada parche ("Frente", "Abajo"…); vacío = sin parches. El
+  /// precio de la línea ya los incluye.
+  final List<String> patches;
 
   /// Identificador local (para las claves de los widgets); no viaja al servidor.
   final int uid;
@@ -251,13 +263,18 @@ class SaleDraftLine {
 
   /// Misma elección = misma línea (se suman las cantidades).
   String get mergeKey =>
-      '${productId ?? 'libre$uid'}|${variantLabel ?? ''}|${color ?? ''}';
+      '${productId ?? 'libre$uid'}|${variantLabel ?? ''}|${color ?? ''}'
+      '${patches.isEmpty ? '' : '|${patches.join(',')}'}';
 
   double get lineTotal => _round2((unitPrice ?? 0) * quantity);
 
   /// "Grande · Rojo" (lo que se muestra debajo del nombre).
   String? get subtitle {
-    final parts = [variantLabel, color].whereType<String>().toList();
+    final parts = [
+      variantLabel,
+      color,
+      if (patches.isNotEmpty) 'Parches: ${patches.join(', ')}',
+    ].whereType<String>().toList();
     return parts.isEmpty ? null : parts.join(' · ');
   }
 
@@ -280,6 +297,7 @@ class SaleDraftLine {
         hasStock: hasStock,
         unitCost:
             identical(unitCost, _keep) ? this.unitCost : _numOrNull(unitCost),
+        patches: patches,
       );
 
   Map<String, dynamic> toJson() => {
@@ -287,6 +305,7 @@ class SaleDraftLine {
         'productName': name,
         'variantLabel': ?variantLabel,
         'color': ?color,
+        if (patches.isNotEmpty) 'patches': patches,
         'quantity': quantity,
         'unitPrice': ?unitPrice,
         if (needsCost) 'unitCost': ?unitCost,

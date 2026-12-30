@@ -182,7 +182,8 @@ export const manualSaleSchema = z.object({
         ),
         productName: z.string().trim().max(160).nullish(),
         printMinutes: z.coerce.number().min(0).optional(),
-        variantLabel: z.string().trim().max(120).nullish(),
+        // Tamaño + parches ("1 Litro · Parches: Frente, Abajo"): por eso 200.
+        variantLabel: z.string().trim().max(200).nullish(),
         color: z.string().trim().max(80).nullish(),
         quantity: z.coerce.number().int().min(1).max(9999),
         unitPrice: z.coerce.number().min(0),

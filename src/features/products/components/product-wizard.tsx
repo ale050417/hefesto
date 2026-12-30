@@ -2,6 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  PatchesField,
+  patchesPayload,
+  patchesValueFrom,
+  type PatchesValue,
+} from "./patches-field";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ColorSwatches } from "@/components/shared/color-swatches";
@@ -246,6 +252,11 @@ export function ProductWizard({
     d0?.status ?? "published",
   );
   const [isFeatured, setIsFeatured] = useState(d0?.isFeatured ?? false);
+  // Parches (arreglo de Agustín, 2026-12-30: al cargar un producto no se
+  // podía decir si lleva parches; había que entrar después a editarlo).
+  const [patches, setPatches] = useState<PatchesValue>(() =>
+    patchesValueFrom(null),
+  );
 
   // --- Guardado automático del borrador ---
   const snapshot: WizardSnapshot = {
@@ -707,6 +718,7 @@ export function ProductWizard({
                   .map((c) => [c, colorPricesSingle[c]!]),
               )
             : {},
+      patches: patchesPayload(patches),
       layerHeight: est.layerHeight,
       infillPercent: "",
       productionTime,
@@ -1807,6 +1819,8 @@ export function ProductWizard({
                 ) : null}
               </div>
             </div>
+
+            <PatchesField value={patches} onChange={setPatches} />
           </div>
         ) : null}
 

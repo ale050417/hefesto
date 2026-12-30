@@ -544,4 +544,71 @@ describe("buildManualSaleInput", () => {
     expect(r.candidate.detail).toBe("Pedido de la feria");
     expect(r.candidate.category).toBeUndefined();
   });
+  it("parches a elección: suman al precio y quedan en la línea (arreglo de Agustín)", () => {
+    const chop = product({
+      name: "Chop de Boca",
+      price: 21000,
+      patches: { mode: "choice", prices: { "1": 2500, "2": 5000 } },
+    });
+    const r = buildManualSaleInput(
+      {
+        ...baseBody,
+        items: [
+          {
+            productId: P_MATE,
+            color: "Rojo",
+            quantity: 2,
+            patches: ["Izquierda", "Frente"],
+          },
+        ],
+      },
+      ctx(chop),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const parsed = manualSaleSchema.safeParse(r.candidate);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    // 21.000 + 5.000 de dos parches, por 2 unidades.
+    expect(parsed.data.total).toBe(52000);
+    expect(parsed.data.items?.[0]).toMatchObject({
+      unitPrice: 26000,
+      variantLabel: "Parches: Frente, Izquierda",
+    });
+    expect(parsed.data.detail).toBe(
+      "Chop de Boca · Parches: Frente, Izquierda · Rojo",
+    );
+  });
+
+  it("parches: cantidad sin precio, lugar inventado o producto sin parches se rechazan", () => {
+    const chop = product({
+      patches: { mode: "choice", prices: { "1": 2500 } },
+    });
+    const line = (patches: string[]) =>
+      buildManualSaleInput(
+        {
+          ...baseBody,
+          items: [{ productId: P_MATE, color: "Rojo", quantity: 1, patches }],
+        },
+        ctx(chop),
+      );
+    expect(line(["Frente", "Abajo"])).toMatchObject({ ok: false });
+    expect(line(["Arriba"])).toMatchObject({ ok: false });
+    expect(line(["Frente"])).toMatchObject({ ok: true });
+    const sinParches = buildManualSaleInput(
+      {
+        ...baseBody,
+        items: [
+          {
+            productId: P_MATE,
+            color: "Rojo",
+            quantity: 1,
+            patches: ["Frente"],
+          },
+        ],
+      },
+      ctx(mate),
+    );
+    expect(sinParches).toMatchObject({ ok: false });
+  });
 });

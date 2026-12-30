@@ -57,6 +57,30 @@ class ProductosRepo {
     await _api.sendJson('PUT', '/admin/productos/$id/variantes', body: body);
   }
 
+  /// Listas generales de precios de parches (`/admin/parches/listas`).
+  Future<List<PatchList>> patchLists() async {
+    final json = await _api.getJson('/admin/parches/listas');
+    return [
+      for (final m in (json['items'] as List? ?? const []).whereType<Map>())
+        PatchList.fromJson(Map<String, dynamic>.from(m)),
+    ];
+  }
+
+  /// Crea ([id] null) o cambia una lista. Devuelve a cuántos productos se les
+  /// actualizó el precio de los parches.
+  Future<int> savePatchList(String? id, String name, Map<String, double> prices) async {
+    final body = {'name': name, 'prices': prices};
+    final json = id == null
+        ? await _api.sendJson('POST', '/admin/parches/listas', body: body)
+        : await _api.sendJson('PATCH', '/admin/parches/listas/$id', body: body);
+    final n = json['updatedProducts'];
+    return n is num ? n.toInt() : 0;
+  }
+
+  Future<void> deletePatchList(String id) async {
+    await _api.sendJson('DELETE', '/admin/parches/listas/$id');
+  }
+
   Future<void> setFeatured(String id, bool value) => patch(id, {'isFeatured': value});
 
   /// Publicar (`published`) o archivar (`archived`).
@@ -129,3 +153,9 @@ void invalidateProducts(WidgetRef ref) {
   ref.invalidate(adminProductProvider);
   ref.invalidate(homeProvider);
 }
+
+/// Listas generales de precios de parches (arreglo de Agustín, 2026-12-30).
+final patchListsProvider = FutureProvider.autoDispose<List<PatchList>>(
+  (ref) => ref.watch(productosRepoProvider).patchLists(),
+  retry: _noRetry,
+);

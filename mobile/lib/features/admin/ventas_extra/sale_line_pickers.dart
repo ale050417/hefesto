@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/api/models.dart' show ProductPatches;
 import '../../../core/format.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
@@ -263,10 +264,27 @@ class _ProductOptionSheetState extends State<ProductOptionSheet> {
   String? _priceError;
   final _priceKey = GlobalKey();
   late final TextEditingController _price = TextEditingController(
-    text: moneyText(_option?.unitPrice ?? widget.product.price),
+    text: moneyText(_storePrice),
   );
 
+  /// Parches a elección: dónde va cada uno (arreglo de Agustín, 2026-12-27).
+  final Set<String> _patchPlaces = {};
+
   SaleCatalogOption? get _option => widget.product.optionFor(_variant, _color);
+
+  List<String> get _patchList => ProductPatches.places.where(_patchPlaces.contains).toList();
+
+  /// Precio de la tienda para lo elegido: tamaño/color más los parches.
+  double get _storePrice =>
+      (_option?.unitPrice ?? widget.product.price) +
+      (widget.product.patches?.extraFor(_patchPlaces.length) ?? 0);
+
+  void _togglePatch(String place) {
+    setState(() {
+      if (!_patchPlaces.remove(place)) _patchPlaces.add(place);
+      if (!_priceEdited) _price.text = moneyText(_storePrice);
+    });
+  }
 
   @override
   void dispose() {
@@ -279,9 +297,7 @@ class _ProductOptionSheetState extends State<ProductOptionSheet> {
       if (setVariant) _variant = variant;
       if (setColor) _color = color;
       // Si el dueño no tocó el precio, sigue al de la tienda para esa elección.
-      if (!_priceEdited) {
-        _price.text = moneyText(_option?.unitPrice ?? widget.product.price);
-      }
+      if (!_priceEdited) _price.text = moneyText(_storePrice);
     });
   }
 
@@ -313,8 +329,9 @@ class _ProductOptionSheetState extends State<ProductOptionSheet> {
       colorHex: hex,
       quantity: _qty,
       unitPrice: price,
-      catalogPrice: opt?.unitPrice ?? p.price,
+      catalogPrice: _storePrice,
       hasStock: opt?.hasStock ?? false,
+      patches: _patchList,
     ));
   }
 
@@ -324,8 +341,10 @@ class _ProductOptionSheetState extends State<ProductOptionSheet> {
     final p = widget.product;
     final opt = _option;
     final price = parseMoney(_price.text) ?? 0;
-    final storePrice = opt?.unitPrice ?? p.price;
+    final storePrice = _storePrice;
     final label = TextStyle(fontSize: 12, color: c.textDim, fontWeight: FontWeight.w700);
+    final patches = p.patches;
+    final maxPatches = (patches?.isChoice ?? false) ? patches!.maxCount : 0;
 
     // Hoja estándar: con muchos tamaños y colores el contenido se desplaza y
     // "Agregar" queda fijo, arriba del teclado y de la barra del sistema.
@@ -381,6 +400,41 @@ class _ProductOptionSheetState extends State<ProductOptionSheet> {
             ],
           ),
           const SizedBox(height: 18),
+        ],
+        if (patches?.isIncluded ?? false) ...[
+          Text(
+            'Este diseño ya trae sus parches (incluidos en el precio).',
+            style: TextStyle(fontSize: 12, color: c.textDim, height: 1.35),
+          ),
+          const SizedBox(height: 16),
+        ],
+        if (maxPatches > 0) ...[
+          Text('¿Lleva parches? Marcá dónde (hasta $maxPatches)', style: label),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final place in ProductPatches.places)
+                FilterChip(
+                  key: ValueKey('venta-parche-$place'),
+                  label: Text(place),
+                  selected: _patchPlaces.contains(place),
+                  onSelected: (!_patchPlaces.contains(place) && _patchPlaces.length >= maxPatches)
+                      ? null
+                      : (_) => _togglePatch(place),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _patchPlaces.isEmpty
+                ? 'Sin parches.'
+                : '${_patchPlaces.length} ${_patchPlaces.length == 1 ? 'parche' : 'parches'}: '
+                    '+${formatPrice(patches!.extraFor(_patchPlaces.length) ?? 0)} c/u',
+            style: TextStyle(fontSize: 12, color: c.textFaint),
+          ),
+          const SizedBox(height: 16),
         ],
         Row(
           children: [

@@ -51,9 +51,62 @@ export const productPatchesSchema = z
               "Las cantidades de parches tienen que ir seguidas desde 1 (por ejemplo 1, 2 y 3; no 1 y 3)",
           },
         ),
+      // Lista general de precios (0097): el servidor copia sus precios a
+      // `prices`, recortados a `max`. Sin lista, los precios son del producto.
+      listId: z.uuid().nullish(),
+      max: z.coerce.number().int().min(1).max(4).nullish(),
     }),
   ])
   .nullable();
+
+/** Precios de una lista general: nombre + lo que suma cada cantidad. */
+export const patchListSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Poné el nombre de la lista (por ejemplo: Chop).")
+    .max(60),
+  prices: z
+    .partialRecord(
+      z.enum(["1", "2", "3", "4"]),
+      z.coerce.number().positive("El precio debe ser mayor a 0"),
+    )
+    .refine((p) => Object.keys(p).length > 0, {
+      message: "Poné el precio de al menos una cantidad de parches",
+    })
+    .refine(
+      (p) => {
+        const n = Object.keys(p).length;
+        return [1, 2, 3, 4]
+          .slice(0, n)
+          .every((k) => (p[String(k) as "1"] ?? 0) > 0);
+      },
+      {
+        message:
+          "Las cantidades de parches tienen que ir seguidas desde 1 (por ejemplo 1, 2 y 3; no 1 y 3)",
+      },
+    ),
+});
+
+export type PatchListInput = z.infer<typeof patchListSchema>;
+
+/**
+ * Los precios que le tocan a un producto que usa una lista: las cantidades de
+ * la lista, seguidas desde 1, hasta `max` (o todas si no se puso tope).
+ */
+export function pricesFromList(
+  listPrices: Record<string, number | undefined>,
+  max: number | null | undefined,
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  const top = Math.min(4, max && max > 0 ? Math.floor(max) : 4);
+  for (let n = 1; n <= top; n++) {
+    const price = listPrices[String(n)];
+    if (!(price != null && price > 0)) break;
+    out[String(n)] = price;
+  }
+  return out;
+}
 
 /** Lugares elegidos, ordenados y sin repetir. `null` si alguno no vale. */
 export function normalizePatchPlaces(

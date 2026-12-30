@@ -77,8 +77,12 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
     });
   }
 
-  /// Producto de la tienda con el que se rellenó la respuesta (solo aviso).
-  String? _loadedFrom;
+  /// Producto de la tienda con el que se rellenó la respuesta, y su tamaño.
+  /// Con varios tamaños quedan a la vista para cambiarlo sin volver a buscar
+  /// (arreglo de Agustín, 2026-12-26: "no puedo seleccionar si es de 1 litro
+  /// o 1/2 litro").
+  ConsultaProduct? _loadedProduct;
+  ConsultaProductOption? _loadedOption;
 
   bool _saving = false;
   bool _submitted = false;
@@ -189,20 +193,33 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
       MaterialPageRoute(builder: (_) => const ConsultaProductPickerScreen()),
     );
     if (pick == null || !mounted) return;
-    final p = pick.product;
+    _applyOption(pick.product, pick.option);
+  }
+
+  /// Precio, costeo, medidas y colores de ESE tamaño del producto.
+  void _applyOption(ConsultaProduct p, ConsultaProductOption option) {
     String cut(String s, int max) => s.length > max ? s.substring(0, max) : s;
+    final texts = optionTexts(p, option);
     setState(() {
-      _unitPrice.text = arEditText(calculatorPriceFor(pick.option.unitPrice, _mode, _q.quantity));
+      _unitPrice.text = arEditText(calculatorPriceFor(option.unitPrice, _mode, _q.quantity));
       // Si la ficha no alcanza para costear, lo calculado antes era de otra
       // pieza: se borra y el operador pasa por la calculadora.
-      _calc = p.calcFor(pick.option);
+      _calc = p.calcFor(option);
       _recalculated = true;
-      if (p.dimensions != null) _dimensions.text = cut(p.dimensions!, 300);
-      if (p.colors.isNotEmpty) _colors.text = cut(p.colors, 300);
+      if (texts.dimensions.isNotEmpty) _dimensions.text = cut(texts.dimensions, 300);
+      if (texts.colors.isNotEmpty) _colors.text = cut(texts.colors, 300);
       if (p.deliveryTime != null) _delivery.text = cut(p.deliveryTime!, 120);
-      _loadedFrom = pick.option.label == null ? p.name : '${p.name} · ${pick.option.label}';
+      _loadedProduct = p;
+      _loadedOption = option;
       _serverError = null;
     });
+  }
+
+  String? get _loadedFrom {
+    final p = _loadedProduct;
+    if (p == null) return null;
+    final label = _loadedOption?.label;
+    return label == null ? p.name : '${p.name} · $label';
   }
 
   /// ¿Cambió algo respecto de lo guardado? (para preguntar antes de salir)
@@ -369,6 +386,24 @@ class _ConsultaAnswerScreenState extends ConsumerState<ConsultaAnswerScreen> {
                             'medidas, la demora y los colores.',
                     style: TextStyle(fontSize: 12, height: 1.35, color: c.textFaint),
                   ),
+                  if ((_loadedProduct?.options.length ?? 0) > 1) ...[
+                    const SizedBox(height: 12),
+                    const SectionLabel('¿Qué tamaño se cotiza?'),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final o in _loadedProduct!.options)
+                          ChoiceChip(
+                            key: ValueKey('tamano-${o.label}'),
+                            label: Text('${o.label ?? _loadedProduct!.name} · ${formatConsultaMoney(o.unitPrice)}'),
+                            selected: identical(o, _loadedOption),
+                            onSelected: _saving ? null : (_) => _applyOption(_loadedProduct!, o),
+                          ),
+                      ],
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   // Antes del precio, como sale en el mensaje (Agustín, 2026-12-17).
                   textField(_note, 'Nota', 'note', hint: 'Aclaración: sale antes del precio', max: 1000, lines: 2),

@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  normalizePatchPlaces,
+  patchesExtra,
+  patchesLabel,
+  type ProductPatches,
+} from "@/features/products/patches";
 import { saleUnitPrice } from "@/features/products/pricing";
 import type { ProductForSale } from "@/features/products/services/catalogService";
 import { round2 } from "@/lib/money";
@@ -174,7 +180,52 @@ export type SaleCatalogItem = {
     /** false = sin carrete/gramos cargados: no descuenta stock ni da costo. */
     hasStock: boolean;
   }>;
+  /**
+   * Parches del producto (null = no lleva). Con "choice" la app deja marcar
+   * dónde va cada uno y suma el precio de esa cantidad (arreglo de Agustín,
+   * 2026-12-27: al cargar una venta no se podían elegir).
+   */
+  patches: ProductPatches | null;
 };
+
+/**
+ * Parches de una línea cargada a mano: valida los lugares contra el producto
+ * y devuelve cuánto suman y cómo se rotulan. Misma cuenta que el cobro de la
+ * tienda (`patchesExtra`). Sin parches elegidos no suma ni rotula nada.
+ */
+export function salePatches(
+  p: Pick<ProductForSale, "name" | "patches">,
+  places: readonly string[] | null | undefined,
+):
+  | { ok: true; places: string[]; extra: number; label: string | null }
+  | { ok: false; message: string } {
+  if (!places || places.length === 0) {
+    return { ok: true, places: [], extra: 0, label: null };
+  }
+  const normalized = normalizePatchPlaces(places);
+  if (normalized == null) {
+    return {
+      ok: false,
+      message: `Los parches elegidos para «${p.name}» no son válidos.`,
+    };
+  }
+  const extra = patchesExtra(p.patches, normalized);
+  if (extra == null) {
+    return {
+      ok: false,
+      message:
+        p.patches?.mode === "choice"
+          ? `«${p.name}» no tiene precio para ${normalized.length} parches.`
+          : `«${p.name}» no lleva parches a elección.`,
+    };
+  }
+  return {
+    ok: true,
+    places: normalized,
+    extra,
+    label: patchesLabel(p.patches, normalized),
+  };
+}
 
 export function saleCatalogItem(
   p: ProductForSale,
@@ -206,6 +257,7 @@ export function saleCatalogItem(
         hasStock: b.hasStock,
       };
     }),
+    patches: p.patches ?? null,
   };
 }
 
@@ -229,6 +281,12 @@ const saleLineApiSchema = z.object({
   productName: z.string().trim().max(160).nullish(),
   variantLabel: z.string().trim().max(120).nullish(),
   color: z.string().trim().max(80).nullish(),
+  /**
+   * Dónde va cada parche (solo productos con parches a elección). El servidor
+   * suma su precio cuando NO viene `unitPrice`; si viene, ese precio ya es el
+   * final (la app lo muestra con los parches incluidos).
+   */
+  patches: z.array(z.string().max(20)).max(4).nullish(),
   quantity: z.number().int().min(1).max(9999),
   /** Precio unitario. Con producto de catálogo, si falta se usa el de la tienda. */
   unitPrice: z.number().min(0).max(100_000_000).nullish(),
@@ -334,6 +392,8 @@ export function buildManualSaleInput(
     let colorLines: Array<{ filamentId: string; grams: number }> = [];
     const variantLabel = line.variantLabel || null;
     const color = line.color || null;
+    /** Lo que se guarda como opción de la línea: tamaño + parches. */
+    let lineLabel = variantLabel;
 
     if (line.productId) {
       const product = ctx.products.get(line.productId);
@@ -353,8 +413,13 @@ export function buildManualSaleInput(
         };
       }
       const built = buildSaleLine(product, ctx.filaments, variantLabel, color);
+      const patches = salePatches(product, line.patches);
+      if (!patches.ok) return { ok: false, message: patches.message };
+      if (patches.label && patches.places.length > 0) {
+        lineLabel = [variantLabel, patches.label].filter(Boolean).join(" · ");
+      }
       name = product.name;
-      unitPrice = line.unitPrice ?? built.unitPrice;
+      unitPrice = line.unitPrice ?? round2(built.unitPrice + patches.extra);
       hasStock = built.hasStock;
       if (hasStock) {
         printMinutes = built.printMinutes;
@@ -388,12 +453,12 @@ export function buildManualSaleInput(
 
     piecesTotal += round2(unitPrice * line.quantity);
     units += line.quantity;
-    names.push({ name, variantLabel, color });
+    names.push({ name, variantLabel: lineLabel, color });
     items.push({
       productId: line.productId ?? undefined,
       productName: name,
       printMinutes,
-      variantLabel,
+      variantLabel: lineLabel,
       color,
       quantity: line.quantity,
       unitPrice,

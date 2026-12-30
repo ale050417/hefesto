@@ -37,6 +37,39 @@ class NovedadRelease {
 
 /// De la más nueva a la más vieja.
 const novedades = [
+  NovedadRelease('2026-12-29', [
+    NovedadStep(
+      Icons.shopping_bag_outlined,
+      'Pedido de catálogo',
+      '¿El cliente quiere algo que ya está publicado? En Consultas tocá «Pedido de catálogo», elegí el '
+          'producto y poné el nombre del cliente. Queda el pedido en pendiente de pago, sin abrir una consulta.',
+      module: 'pedidos',
+      action: 'crear',
+    ),
+    NovedadStep(
+      Icons.sell_outlined,
+      'Parches al cargar una venta',
+      'Si el producto lleva parches a elección, al agregarlo a la venta marcás dónde van y el precio se suma solo.',
+      module: 'pedidos',
+      action: 'crear',
+    ),
+    NovedadStep(
+      Icons.tune_rounded,
+      'Listas de precios de parches',
+      'En el producto, en «Parches», elegís una lista (Chop, Porta latas…) y hasta cuántos parches lleva. '
+          'Con «Administrar listas» cambiás el precio en un solo lugar y se actualiza en todos los productos que la usan.',
+      module: 'productos',
+      action: 'editar',
+    ),
+    NovedadStep(
+      Icons.straighten_rounded,
+      'Elegí el tamaño en la cotización',
+      'Al cargar la cotización desde un producto con varios tamaños, ahora los ves ahí mismo y cambiás '
+          'entre 1 litro y 1/2 litro sin volver a buscarlo. El tamaño queda escrito en Medidas.',
+      module: 'consultas',
+      action: 'editar',
+    ),
+  ]),
   NovedadRelease('2026-12-25', [
     NovedadStep(
       Icons.request_quote_outlined,

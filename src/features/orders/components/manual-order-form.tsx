@@ -8,6 +8,13 @@ import type { EstimatorValue } from "@/features/calculator/components/price-esti
 import type { EstimatorContext } from "@/features/calculator/service";
 import type { ProductForSale } from "@/features/products/services/catalogService";
 import { saleUnitPrice } from "@/features/products/pricing";
+import {
+  PATCH_PLACES,
+  normalizePatchPlaces,
+  patchCountsOffered,
+  patchesExtra,
+  patchesLabel,
+} from "@/features/products/patches";
 import { filamentTag } from "@/features/inventory/filament-label";
 import { ColorSwatches } from "@/components/shared/color-swatches";
 import { cn } from "@/lib/utils";
@@ -191,11 +198,47 @@ export function ManualSaleForm({
   // líneas: cada producto lista sus combinaciones con su cantidad y sale UNA
   // sola venta con todo adentro.
   const [pickedList, setPickedList] = useState<ProductForSale[]>([]);
+  /** Marca o desmarca un lugar de parche; en la carga simple recalcula el
+   * precio y el detalle con lo elegido. */
+  function togglePatch(p: ProductForSale, place: string) {
+    const prev = patchPlaces[p.id] ?? [];
+    const next =
+      normalizePatchPlaces(
+        prev.includes(place)
+          ? prev.filter((x) => x !== place)
+          : [...prev, place],
+      ) ?? prev;
+    setPatchPlaces((m) => ({ ...m, [p.id]: next }));
+    if (!usandoLote && picked?.id === p.id) {
+      applySelection(p, saleVariant, saleColor, next);
+    }
+  }
+
   /** El producto de la carga SIMPLE (cuando hay uno solo). */
   const picked = pickedList[0] ?? null;
   const multi = pickedList.length > 1;
   const [saleVariant, setSaleVariant] = useState<string | null>(null);
   const [saleColor, setSaleColor] = useState<string | null>(null);
+  // Parches a elección por producto (arreglo de Agustín, 2026-12-27: "no puedo
+  // seleccionar la cantidad de parches que eligió el cliente, solo mantiene el
+  // precio original"). Mismos lugares y misma cuenta que la tienda
+  // (`patchesExtra`): lo elegido se SUMA al precio unitario.
+  const [patchPlaces, setPatchPlaces] = useState<Record<string, string[]>>({});
+
+  /** Cuánto suman y cómo se rotulan los parches elegidos de un producto. */
+  function patchesOf(p: ProductForSale, places?: string[]) {
+    const chosen = places ?? patchPlaces[p.id] ?? [];
+    const extra =
+      p.patches?.mode === "choice" ? (patchesExtra(p.patches, chosen) ?? 0) : 0;
+    return {
+      places: chosen,
+      extra,
+      label:
+        p.patches?.mode === "choice" && chosen.length > 0
+          ? patchesLabel(p.patches, chosen)
+          : null,
+    };
+  }
   // Derivados del muestrario: la variante elegida y el precio "del resto" (el
   // que se cobra cuando el color no tiene precio propio). Un círculo solo
   // anuncia precio si es DISTINTO de ese; repetir el mismo número en 18
@@ -222,6 +265,8 @@ export function ManualSaleForm({
     p: ProductForSale,
     variantLabel: string | null,
     color: string | null,
+    /** Parches recién elegidos (el estado todavía no se actualizó). */
+    places?: string[],
   ): {
     unitPrice: number;
     lines: Array<{ filamentId: string; grams: string }>;
@@ -232,13 +277,18 @@ export function ManualSaleForm({
   } {
     const variant = p.variants.find((v) => v.label === variantLabel) ?? null;
     const isMulti = p.colorMode === "multi";
-    const unitPrice = saleUnitPrice({
-      basePrice: p.price,
-      colorMode: p.colorMode,
-      productColorPrices: p.colorPrices,
-      variant,
-      color,
-    });
+    const unitPrice =
+      Math.round(
+        (saleUnitPrice({
+          basePrice: p.price,
+          colorMode: p.colorMode,
+          productColorPrices: p.colorPrices,
+          variant,
+          color,
+        }) +
+          patchesOf(p, places).extra) *
+          100,
+      ) / 100;
     const extrasCost = variant?.extrasCost ?? p.extrasCost ?? 0;
     let lines: Array<{ filamentId: string; grams: string }> = [];
     let weight = 0;
@@ -283,6 +333,7 @@ export function ManualSaleForm({
     p: ProductForSale,
     variantLabel: string | null,
     color: string | null,
+    places?: string[],
   ) {
     const isMulti = p.colorMode === "multi";
     const {
@@ -290,7 +341,7 @@ export function ManualSaleForm({
       lines,
       weight,
       extrasCost: extra,
-    } = buildLine(p, variantLabel, color);
+    } = buildLine(p, variantLabel, color, places);
     // Insumo del producto/tamaño elegido (por unidad): precargado y editable.
     // Null = el producto no lleva insumo (no se muestra la fila).
     setProdExtraUnit(extra > 0 ? String(extra) : null);
@@ -308,9 +359,11 @@ export function ManualSaleForm({
         p.name,
         variantLabel,
         !isMulti && color && p.colors.length > 1 ? color : null,
+        patchesOf(p, places).label,
       ]
         .filter(Boolean)
-        .join(" · "),
+        .join(" · ")
+        .slice(0, 300),
       category: p.categoryName ?? f.category,
     }));
   }
@@ -334,6 +387,8 @@ export function ManualSaleForm({
     /** Minutos de impresión de UNA unidad (para costear cada producto). */
     printMinutes: number;
     variantLabel: string | null;
+    /** Lo que se guarda en la línea: tamaño + parches elegidos. */
+    lineLabel: string | null;
     color: string | null;
     unitPrice: number;
     weight: number;
@@ -372,6 +427,10 @@ export function ManualSaleForm({
         productName: p.name,
         printMinutes: p.printMinutes ?? 0,
         variantLabel: combo.variantLabel,
+        lineLabel:
+          [combo.variantLabel, patchesOf(p).label]
+            .filter(Boolean)
+            .join(" · ") || null,
         color: combo.color,
         unitPrice: built.unitPrice,
         weight: built.weight,
@@ -475,6 +534,9 @@ export function ManualSaleForm({
 
   function removeProduct(id: string) {
     const next = pickedList.filter((x) => x.id !== id);
+    setPatchPlaces((m) =>
+      Object.fromEntries(Object.entries(m).filter(([k]) => k !== id)),
+    );
     // Las cantidades del producto quitado no tienen que sobrevivir.
     setLineQty((q) =>
       Object.fromEntries(
@@ -561,7 +623,7 @@ export function ManualSaleForm({
                 productId: l.productId,
                 productName: l.productName,
                 printMinutes: l.printMinutes,
-                variantLabel: l.variantLabel,
+                variantLabel: l.lineLabel,
                 color: l.color,
                 quantity: l.qty,
                 unitPrice: l.unitPrice,
@@ -741,6 +803,56 @@ export function ManualSaleForm({
     );
   }
 
+  /** Parches del producto: los mismos lugares que elige el cliente en la
+   * tienda. Lo marcado se suma al precio unitario. */
+  function renderPatches(p: ProductForSale) {
+    if (p.patches?.mode === "included") {
+      return (
+        <div className="text-faint text-[11.5px]">
+          Este diseño ya trae sus parches (incluidos en el precio).
+        </div>
+      );
+    }
+    const counts = patchCountsOffered(p.patches);
+    if (p.patches?.mode !== "choice" || counts.length === 0) return null;
+    const max = Math.max(...counts);
+    const { places, extra } = patchesOf(p);
+    return (
+      <div>
+        <div className="text-dim mb-1.5 text-[12px] font-medium">
+          ¿Lleva parches?{" "}
+          <span className="text-faint font-normal">
+            (marcá dónde, hasta {max})
+          </span>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {PATCH_PLACES.map((place) => {
+            const on = places.includes(place);
+            return (
+              <button
+                key={place}
+                type="button"
+                aria-pressed={on}
+                disabled={!on && places.length >= max}
+                className={cn("chip", on && "active")}
+                onClick={() => togglePatch(p, place)}
+              >
+                {place}
+              </button>
+            );
+          })}
+        </div>
+        <div className="text-faint mt-1 text-[11.5px]">
+          {places.length === 0
+            ? "Sin parches."
+            : `${places.length} ${places.length === 1 ? "parche" : "parches"}: +$${extra.toLocaleString("es-AR")} c/u${
+                usandoLote ? " en todas las unidades de este producto" : ""
+              }`}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
       className={
@@ -882,7 +994,14 @@ export function ManualSaleForm({
                             type="checkbox"
                             className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--gold)]"
                             checked={batch}
-                            onChange={(e) => setBatch(e.target.checked)}
+                            onChange={(e) => {
+                              setBatch(e.target.checked);
+                              // Al volver a la carga simple, el precio toma
+                              // los parches marcados mientras estaba en lote.
+                              if (!e.target.checked) {
+                                applySelection(p, saleVariant, saleColor);
+                              }
+                            }}
                           />
                           <span>
                             <span className="text-fg block text-[13px] font-semibold">
@@ -972,6 +1091,7 @@ export function ManualSaleForm({
                           />
                         </div>
                       ) : null}
+                      {renderPatches(p)}
                       {!usandoLote && unitPrice != null ? (
                         <div className="text-faint text-[11.5px]">
                           Precio unitario:{" "}

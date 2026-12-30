@@ -485,3 +485,46 @@ double? parseMoney(String raw) {
   }
   return double.tryParse(s);
 }
+
+/// Lista general de precios de parches ("Chop", "Porta latas"…): lo que se
+/// suma por 1, 2, 3 o 4 parches. Se cambia en un solo lugar y se actualizan
+/// todos los productos que la usan (arreglo de Agustín, 2026-12-30).
+class PatchList {
+  const PatchList({required this.id, required this.name, required this.prices, this.productCount = 0});
+
+  final String id;
+  final String name;
+
+  /// Cantidad ("1".."4") → cuánto se suma.
+  final Map<String, double> prices;
+
+  /// Cuántos productos la usan.
+  final int productCount;
+
+  /// Cuántas cantidades seguidas desde 1 tienen precio.
+  int get counts {
+    var n = 0;
+    while (n < 4 && (prices['${n + 1}'] ?? 0) > 0) {
+      n++;
+    }
+    return n;
+  }
+
+  /// Los precios que le tocan a un producto con tope [max] (espejo de
+  /// `pricesFromList` del servidor).
+  Map<String, double> pricesUpTo(int? max) {
+    final top = (max == null || max < 1) ? counts : (max < counts ? max : counts);
+    return {for (var n = 1; n <= top; n++) '$n': prices['$n']!};
+  }
+
+  factory PatchList.fromJson(Map<String, dynamic> j) {
+    final raw = j['prices'];
+    final count = j['productCount'];
+    return PatchList(
+      id: '${j['id']}',
+      name: '${j['name'] ?? ''}',
+      prices: raw is Map ? raw.map((k, v) => MapEntry('$k', (v as num?)?.toDouble() ?? 0)) : const {},
+      productCount: count is num ? count.toInt() : 0,
+    );
+  }
+}

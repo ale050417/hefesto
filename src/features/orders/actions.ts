@@ -33,6 +33,23 @@ import {
   removeManualSale,
   removeOnlineOrder,
 } from "./manual-sale-flow";
+import {
+  catalogOrderDetail,
+  catalogOrderMessage,
+  catalogOrderSchema,
+  catalogOrderToSale,
+} from "./catalog-order";
+import {
+  buildManualSaleInput,
+  saleCatalogItem,
+  type SaleCatalogItem,
+} from "./sale-catalog";
+import {
+  listColorCatalog,
+  listFilamentsView,
+} from "@/features/inventory/queries";
+import { listProductsForSale } from "@/features/products/services/catalogService";
+import { dayKeyAr } from "@/lib/date-ar";
 import { getOrderCustomerId, sendOrderMessage } from "./services/orderChat";
 import { notifyAdmins } from "@/features/notifications/service";
 import {
@@ -171,6 +188,90 @@ export async function createManualSaleAction(
   try {
     // Costos, alta, stock, revalidación y auditoría: compartidos con la API de
     // la app (ver manual-sale-flow.ts).
+    const sale = await registerManualSale({
+      input: parsed.data,
+      actorId: user?.id ?? null,
+    });
+    return { ok: true, orderNumber: sale.id };
+  } catch (error) {
+    return { ok: false, error: toActionError(error) };
+  }
+}
+
+/**
+ * Catálogo para el "Pedido de catálogo": qué se puede pedir de cada producto
+ * y a qué precio (lo mismo que ve la app al cargar una venta). Se pide al
+ * abrir la ventana, no con la página.
+ */
+export async function loadSaleCatalogAction(): Promise<
+  { ok: true; items: SaleCatalogItem[] } | { ok: false; message: string }
+> {
+  if (!(await can("pedidos", "crear"))) {
+    return { ok: false, message: "No tenés permiso para cargar pedidos." };
+  }
+  try {
+    const [products, filaments, colors] = await Promise.all([
+      listProductsForSale(),
+      listFilamentsView(),
+      listColorCatalog().catch(() => []),
+    ]);
+    const hexByColor = new Map(
+      colors
+        .filter((c) => c.hex)
+        .map((c) => [c.name.trim().toLowerCase(), c.hex as string]),
+    );
+    return {
+      ok: true,
+      items: products.map((p) => saleCatalogItem(p, filaments, hexByColor)),
+    };
+  } catch {
+    return { ok: false, message: "No pudimos traer el catálogo." };
+  }
+}
+
+/**
+ * Pedido de catálogo (pedido de Ale, 2026-12-29): atención al cliente carga
+ * un producto publicado como pedido "pendiente de pago", sin consulta ni
+ * calculadora. Precio, carretes y costo los resuelve el servidor (ver
+ * catalog-order.ts); sigue el mismo flujo que una venta cargada a mano.
+ */
+export async function createCatalogOrderAction(
+  input: unknown,
+): Promise<ActionResult> {
+  if (!(await can("pedidos", "crear"))) return NOT_STAFF;
+  const invalid = (message: string, fields?: Record<string, string>) => ({
+    ok: false as const,
+    error: { code: "VALIDATION", message, ...(fields ? { fields } : {}) },
+  });
+  const order = catalogOrderSchema.safeParse(input);
+  if (!order.success) {
+    const fields = fieldErrors(order.error);
+    return invalid(
+      Object.values(fields)[0] ?? "Revisá los datos del pedido.",
+      fields,
+    );
+  }
+  try {
+    const [user, products, filaments] = await Promise.all([
+      getCurrentUser(),
+      listProductsForSale(),
+      listFilamentsView(),
+    ]);
+    const built = buildManualSaleInput(
+      catalogOrderToSale(order.data, dayKeyAr()),
+      { products: new Map(products.map((p) => [p.id, p])), filaments },
+    );
+    if (!built.ok) return invalid(catalogOrderMessage(built.message));
+    const parsed = manualSaleSchema.safeParse({
+      ...built.candidate,
+      detail: catalogOrderDetail(
+        String(built.candidate.detail ?? ""),
+        order.data.note,
+      ),
+    });
+    if (!parsed.success) {
+      return invalid("Revisá los datos del pedido.", fieldErrors(parsed.error));
+    }
     const sale = await registerManualSale({
       input: parsed.data,
       actorId: user?.id ?? null,

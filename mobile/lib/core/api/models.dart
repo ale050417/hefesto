@@ -210,7 +210,13 @@ class ProductDetail {
 /// `included`: el diseño ya trae sus parches. `choice`: el cliente elige dónde
 /// (hasta 4) y se SUMA el precio de esa cantidad.
 class ProductPatches {
-  const ProductPatches({required this.mode, this.prices = const {}});
+  const ProductPatches({required this.mode, this.prices = const {}, this.listId, this.max});
+
+  /// Lista general de la que salen los precios (null = precios propios).
+  final String? listId;
+
+  /// Hasta cuántos parches lleva la pieza (solo con lista).
+  final int? max;
 
   static const places = ['Frente', 'Izquierda', 'Derecha', 'Abajo'];
 
@@ -226,7 +232,11 @@ class ProductPatches {
     final mode = j['mode'];
     if (mode != 'included' && mode != 'choice') return null;
     final raw = j['prices'];
+    final listId = j['listId'];
+    final max = j['max'];
     return ProductPatches(
+      listId: listId is String && listId.isNotEmpty ? listId : null,
+      max: max is num ? max.toInt() : null,
       mode: mode as String,
       prices: raw is Map
           ? raw.map((k, v) => MapEntry('$k', (v as num?)?.toDouble() ?? 0))
@@ -237,6 +247,8 @@ class ProductPatches {
   Map<String, Object?> toJson() => {
         'mode': mode,
         if (isChoice) 'prices': prices,
+        if (isChoice && listId != null) 'listId': listId,
+        if (isChoice && listId != null && max != null) 'max': max,
       };
 
   /// Cuántos parches se pueden elegir como máximo (los que tienen precio).

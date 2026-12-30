@@ -20,7 +20,15 @@ import { productStatus } from "./enums";
 /** Parches de un producto (chops). */
 export type ProductPatches =
   | { mode: "included" }
-  | { mode: "choice"; prices: Record<string, number> };
+  | {
+      mode: "choice";
+      prices: Record<string, number>;
+      /** Lista general de la que salen los precios (0097). Sin esto, los
+       * precios son propios del producto. */
+      listId?: string;
+      /** Hasta cuántos parches lleva esta pieza (recorta la lista). */
+      max?: number;
+    };
 
 export const products = pgTable(
   "products",

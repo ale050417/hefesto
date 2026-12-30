@@ -1,6 +1,12 @@
 "use client";
 
 import type { ProductPatches } from "@/core/db/schema/products";
+import {
+  PatchesField,
+  patchesPayload,
+  patchesValueFrom,
+  type PatchesValue,
+} from "./patches-field";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -109,18 +115,11 @@ export function ProductForm({
     defaultValues.colorMode ?? "single",
   );
   const [colors, setColors] = useState<string[]>(defaultValues.colors ?? []);
-  // Parches (chops; sugerencia de Agustín, 2026-12-12).
-  const [patchMode, setPatchMode] = useState<"none" | "included" | "choice">(
-    defaultValues.patches?.mode ?? "none",
+  // Parches (sugerencia de Agustín, 2026-12-12; con listas generales de
+  // precios desde 2026-12-30).
+  const [patches, setPatches] = useState<PatchesValue>(() =>
+    patchesValueFrom(defaultValues.patches),
   );
-  const [patchPrices, setPatchPrices] = useState<Record<string, string>>(() => {
-    const p = defaultValues.patches;
-    return p?.mode === "choice"
-      ? Object.fromEntries(
-          Object.entries(p.prices).map(([k, v]) => [k, String(v)]),
-        )
-      : {};
-  });
   // La columna color_prices se reusa según el modo: MULTICOLOR = gramos por color
   // (para descontar stock); COLOR ÚNICO = precio exacto por color (opcional). Como
   // un producto es de un solo modo, cargamos el mismo dato en el estado que toca.
@@ -442,19 +441,7 @@ export function ProductForm({
             : {},
       // Tamaños desde el estado local (no RHF); se descartan los sin nombre.
       // colorPrices por tamaño = matriz (solo si el precio varía por color).
-      patches:
-        patchMode === "none"
-          ? null
-          : patchMode === "included"
-            ? { mode: "included" }
-            : {
-                mode: "choice",
-                prices: Object.fromEntries(
-                  Object.entries(patchPrices)
-                    .map(([k, v]) => [k, Number(v.replace(",", "."))] as const)
-                    .filter(([, n]) => Number.isFinite(n) && n > 0),
-                ),
-              },
+      patches: patchesPayload(patches),
       variants: isCombos
         ? combos.map((v) => ({
             label: v.comboColors.join(" + "),
@@ -1212,67 +1199,7 @@ export function ProductForm({
             </div>
           )}
 
-          <div className="field mb-3.5">
-            <label>Parches (chops)</label>
-            <div className="flex flex-wrap gap-2">
-              {(
-                [
-                  ["none", "No lleva"],
-                  ["included", "El diseño ya trae parches"],
-                  ["choice", "Parches a elección"],
-                ] as const
-              ).map(([m, label]) => (
-                <button
-                  key={m}
-                  type="button"
-                  className={cn("chip", patchMode === m && "active")}
-                  aria-pressed={patchMode === m}
-                  onClick={() => setPatchMode(m)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {patchMode === "included" ? (
-              <p className="text-faint mt-1.5 text-xs">
-                Precio fijo. En la tienda dice que viene con sus parches y que,
-                para sumar o sacar alguno, consulten por WhatsApp.
-              </p>
-            ) : null}
-            {patchMode === "choice" ? (
-              <div className="mt-2">
-                <p className="text-faint mb-2 text-xs">
-                  El cliente elige dónde (frente, izquierda, derecha, abajo). Lo
-                  que pongas acá se SUMA al precio. Cargá las cantidades
-                  seguidas desde 1: el cliente marca hasta la última que tenga
-                  precio.
-                </p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  {["1", "2", "3", "4"].map((n) => (
-                    <div key={n}>
-                      <label
-                        htmlFor={`patch-${n}`}
-                        className="text-dim text-xs"
-                      >
-                        {n} {n === "1" ? "parche" : "parches"} (+$)
-                      </label>
-                      <input
-                        id={`patch-${n}`}
-                        className="input"
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        value={patchPrices[n] ?? ""}
-                        onChange={(e) =>
-                          setPatchPrices((p) => ({ ...p, [n]: e.target.value }))
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </div>
+          <PatchesField value={patches} onChange={setPatches} />
 
           <div className="field mb-3.5">
             <label htmlFor="infillPercent">Relleno (infill)</label>

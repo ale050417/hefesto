@@ -22,6 +22,35 @@ export type Release = { id: string; steps: NovedadStep[] };
 /** De la más nueva a la más vieja. */
 export const RELEASES: Release[] = [
   {
+    id: "2026-12-29",
+    steps: [
+      {
+        title: "Pedido de catálogo",
+        body: "¿El cliente quiere algo que ya está publicado? En Consultas tocá «Pedido de catálogo», elegí el producto (tamaño, color, parches y cantidad) y poné el nombre del cliente. Queda el pedido en pendiente de pago, al precio de la tienda, sin abrir una consulta.",
+        href: "/admin/consultas",
+        perm: ["pedidos", "crear"],
+      },
+      {
+        title: "Parches al cargar una venta",
+        body: "Si el producto lleva parches a elección, al cargar la venta marcás dónde van (frente, izquierda, derecha, abajo) y el precio se suma solo.",
+        href: "/admin/pedidos",
+        perm: ["pedidos", "crear"],
+      },
+      {
+        title: "Listas de precios de parches",
+        body: "En el producto, en «Parches», elegís una lista (Chop, Porta latas, Porta celular…) y hasta cuántos parches lleva la pieza. Con «Administrar listas» cambiás el precio en un solo lugar y se actualiza en todos los productos que la usan. También está al cargar un producto nuevo.",
+        href: "/admin/productos",
+        perm: ["productos", "editar"],
+      },
+      {
+        title: "El tamaño queda en la cotización",
+        body: "Al cargar la cotización desde un producto con varios tamaños, el tamaño elegido queda escrito en Medidas y lo podés cambiar ahí mismo.",
+        href: "/admin/consultas",
+        perm: ["consultas", "editar"],
+      },
+    ],
+  },
+  {
     id: "2026-12-25",
     steps: [
       {

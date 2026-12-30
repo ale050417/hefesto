@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/core/auth/session";
 import { DegradedNotice } from "@/components/shared/degraded-notice";
 import { safeLoad } from "@/lib/safe-load";
 import { getEstimatorContext } from "@/features/calculator/service";
+import { CatalogOrderButton } from "@/features/orders/components/catalog-order-button";
 import { InquiryList } from "@/features/consultas/components/inquiry-list";
 import { NuevaConsultaButton } from "@/features/consultas/components/nueva-consulta-button";
 import { inquiryProduct } from "@/features/consultas/product-prefill";
@@ -81,7 +82,12 @@ export default async function ConsultasPage() {
             en el chat y, con la cotización, queda el pedido esperando la seña
           </div>
         </div>
-        <NuevaConsultaButton />
+        <div className="flex flex-wrap items-center gap-2">
+          {/* El cliente quiere algo ya publicado: va directo a pedido, sin
+              consulta (pedido de Ale, 2026-12-29). */}
+          <CatalogOrderButton />
+          <NuevaConsultaButton />
+        </div>
       </div>
 
       {rows.length === 0 && listR.ok ? (

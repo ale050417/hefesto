@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ProductForSale } from "@/features/products/services/catalogService";
-import { inquiryProduct, optionHasCost } from "./product-prefill";
+import { inquiryProduct, optionHasCost, optionTexts } from "./product-prefill";
 
 function product(over: Partial<ProductForSale>): ProductForSale {
   return {
@@ -88,5 +88,27 @@ describe("inquiryProduct", () => {
     );
     expect(sinDatos.dimensions).toBeNull();
     expect(optionHasCost(sinDatos, sinDatos.options[0]!)).toBe(false);
+  });
+});
+
+describe("optionTexts", () => {
+  const base = { dimensions: "Alto: 20 cm", colors: "Dorado, Negro" };
+  it("el tamaño elegido va adelante de las medidas", () => {
+    expect(optionTexts(base, { label: "1 Litro" })).toEqual({
+      dimensions: "1 Litro · Alto: 20 cm",
+      colors: "Dorado, Negro",
+    });
+    expect(
+      optionTexts({ dimensions: null, colors: "" }, { label: "1/2 Litro" }),
+    ).toEqual({ dimensions: "1/2 Litro", colors: "" });
+  });
+  it("una combinación de colores va a Colores, no a Medidas", () => {
+    expect(optionTexts(base, { label: "Rojo + Negro" })).toEqual({
+      dimensions: "Alto: 20 cm",
+      colors: "Rojo, Negro",
+    });
+  });
+  it("sin tamaños queda la ficha tal cual", () => {
+    expect(optionTexts(base, { label: null })).toEqual(base);
   });
 });

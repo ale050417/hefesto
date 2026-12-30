@@ -165,7 +165,7 @@ class _Body extends StatelessWidget {
             ),
             icon: const Icon(Icons.style_outlined, size: 18),
             label: Text(p.patches == null
-                ? 'Parches (chops): no lleva'
+                ? 'Parches: no lleva'
                 : p.patches!.isIncluded
                     ? 'Parches: el diseño ya los trae'
                     : 'Parches: a elección'),

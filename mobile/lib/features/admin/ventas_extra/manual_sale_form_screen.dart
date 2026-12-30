@@ -18,8 +18,16 @@ import 'ventas_extra_widgets.dart';
 /// cobro y estado, en una sola pantalla con el total siempre a la vista.
 /// Espeja "Cargar venta" del panel web (`createManualSaleAction`); el servidor
 /// calcula costos, ganancia y stock, y es quien dice si algo no cierra.
+///
+/// Con [catalogOrder] es el "Pedido de catálogo" de Consultas (pedido de Ale,
+/// 2026-12-29): el cliente quiere algo ya publicado y atención al cliente lo
+/// carga sin abrir una consulta. Misma pantalla y mismo servidor, pero abre
+/// directo el catálogo y solo pide producto, cliente y medio de pago; el
+/// pedido queda en "pendiente de pago".
 class ManualSaleFormScreen extends ConsumerStatefulWidget {
-  const ManualSaleFormScreen({super.key});
+  const ManualSaleFormScreen({super.key, this.catalogOrder = false});
+
+  final bool catalogOrder;
 
   @override
   ConsumerState<ManualSaleFormScreen> createState() => _ManualSaleFormScreenState();
@@ -32,6 +40,19 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
   bool _busy = false;
   bool _saved = false;
   String? _error;
+
+  bool get _catalogOrder => widget.catalogOrder;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_catalogOrder) {
+      _draft.paymentMethod = 'transfer';
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openCatalog();
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -131,7 +152,11 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-          content: Text('Venta registrada: $customer · ${formatPrice(created.total)}'),
+          content: Text(
+            _catalogOrder
+                ? 'Pedido cargado: $customer · ${formatPrice(created.total)}. Quedó pendiente de pago.'
+                : 'Venta registrada: $customer · ${formatPrice(created.total)}',
+          ),
         ));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -146,7 +171,7 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('¿Descartar la venta?'),
+        title: Text(_catalogOrder ? '¿Descartar el pedido?' : '¿Descartar la venta?'),
         content: const Text('Cargaste datos que todavía no se registraron. Si salís, se pierden.'),
         actions: [
           TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Seguir cargando')),
@@ -176,7 +201,7 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
         if (await _confirmDiscard() && context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Nueva venta')),
+        appBar: AppBar(title: Text(_catalogOrder ? 'Pedido de catálogo' : 'Nueva venta')),
         body: Column(
           children: [
             Expanded(
@@ -188,8 +213,10 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
                   const SizedBox(height: 12),
                   _productsSection(),
                   const SizedBox(height: 12),
-                  _extrasSection(),
-                  const SizedBox(height: 12),
+                  if (!_catalogOrder) ...[
+                    _extrasSection(),
+                    const SizedBox(height: 12),
+                  ],
                   _paymentSection(),
                   const SizedBox(height: 12),
                   _detailSection(form),
@@ -284,7 +311,7 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
                           Expanded(
                             flex: 66,
                             child: GoldButton(
-                              label: 'Registrar venta',
+                              label: _catalogOrder ? 'Cargar pedido' : 'Registrar venta',
                               // Con letra grande el ícono le sacaba lugar al rótulo.
                               icon: bigText ? null : Icons.check_rounded,
                               loading: _busy,
@@ -399,7 +426,9 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                'Sumá lo que se vendió: elegilo del catálogo (con su precio y su carrete) o cargalo como texto libre.',
+                _catalogOrder
+                    ? 'Elegí del catálogo lo que pidió el cliente. Queda cargado al precio de la tienda.'
+                    : 'Sumá lo que se vendió: elegilo del catálogo (con su precio y su carrete) o cargalo como texto libre.',
                 style: TextStyle(fontSize: 13, color: c.textDim, height: 1.4),
               ),
             ),
@@ -429,6 +458,7 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
                 label: const Text('Texto libre'),
                 onPressed: _addFree,
               );
+              if (_catalogOrder) return SizedBox(width: double.infinity, child: catalog);
               return stacked
                   ? Column(children: [catalog, const SizedBox(height: 10), free])
                   : Row(children: [Expanded(child: catalog), const SizedBox(width: 10), Expanded(child: free)]);
@@ -510,24 +540,31 @@ class _ManualSaleFormScreenState extends ConsumerState<ManualSaleFormScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
-          Text('Estado de la venta', style: _labelStyle(c)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final st in SaleStatus.values)
-                ChoiceChip(
-                  avatar: Icon(st.icon, size: 15, color: st.color),
-                  label: Text(st.label),
-                  selected: s == st,
-                  onSelected: (_) => setState(() => _draft.status = st),
-                ),
-            ],
-          ),
+          if (!_catalogOrder) ...[
+            const SizedBox(height: 16),
+            Text('Estado de la venta', style: _labelStyle(c)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final st in SaleStatus.values)
+                  ChoiceChip(
+                    avatar: Icon(st.icon, size: 15, color: st.color),
+                    label: Text(st.label),
+                    selected: s == st,
+                    onSelected: (_) => setState(() => _draft.status = st),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 10),
-          Text(hint, style: TextStyle(fontSize: 12, color: c.textFaint, height: 1.4)),
+          Text(
+            _catalogOrder
+                ? 'El pedido queda pendiente de pago. Cuando el cliente pague o señe, marcalo confirmado en Ventas.'
+                : hint,
+            style: TextStyle(fontSize: 12, color: c.textFaint, height: 1.4),
+          ),
         ],
       ),
     );

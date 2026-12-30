@@ -847,13 +847,21 @@ void main() {
       expect(find.text('Elegir producto'), findsNothing);
       expect(fieldText(tester, r'Precio por unidad ($)'), '18.000');
       expect(fieldText(tester, 'Demora'), '5 días hábiles');
-      expect(fieldText(tester, 'Medidas'), 'Alto: 20 cm');
+      // El tamaño elegido queda escrito adelante de las medidas.
+      expect(fieldText(tester, 'Medidas'), 'Grande · Alto: 20 cm');
       expect(fieldText(tester, 'Colores'), 'Dorado, Negro');
       expect(find.text(helpWith), findsOneWidget);
       expect(
         find.text('Datos cargados desde Trofeo taekwondo · Grande. Podés cambiar lo que haga falta.'),
         findsOneWidget,
       );
+
+      // Los tamaños quedan a la vista: se cambia sin volver a buscar.
+      await tapShown(tester, find.byKey(const ValueKey('tamano-Chico')));
+      expect(fieldText(tester, r'Precio por unidad ($)'), '12.000');
+      expect(fieldText(tester, 'Medidas'), 'Chico · Alto: 20 cm');
+      await tapShown(tester, find.byKey(const ValueKey('tamano-Grande')));
+      expect(fieldText(tester, r'Precio por unidad ($)'), '18.000');
 
       await tapShown(tester, saveQuote);
       expect(api.answered!.draft.toJson(), {
@@ -865,7 +873,7 @@ void main() {
         'printMinutes': 420,
         'bulkPrice': null,
         'bulkFrom': null,
-        'dimensions': 'Alto: 20 cm',
+        'dimensions': 'Grande · Alto: 20 cm',
         'colors': 'Dorado, Negro',
         'deliveryTime': '5 días hábiles',
         'note': null,

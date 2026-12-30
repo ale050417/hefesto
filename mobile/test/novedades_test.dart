@@ -12,7 +12,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'support/produccion_fallas_filamentos_kit.dart';
 
 void main() {
-  final all = meWith({'consultas': allActions, 'pedidos': allActions});
+  final all = meWith({'consultas': allActions, 'pedidos': allActions, 'productos': allActions});
   final seller = meWith({'consultas': ['ver', 'crear']});
 
   test('pendingNovedades: última la primera vez, lo perdido después, nada al día', () {

@@ -15,6 +15,7 @@ import { answerInquiryAction } from "../actions";
 import { buildInquiryMessage } from "../message";
 import {
   optionHasCost,
+  optionTexts,
   type InquiryProduct,
   type InquiryProductOption,
 } from "../product-prefill";
@@ -146,8 +147,10 @@ export function AnswerForm({
           }
         : null,
     );
-    if (p.dimensions) setDimensions(p.dimensions.slice(0, 300));
-    if (p.colors) setColors(p.colors.slice(0, 300));
+    // El tamaño elegido queda escrito en la cotización (medidas o colores).
+    const texts = optionTexts(p, o);
+    if (texts.dimensions) setDimensions(texts.dimensions.slice(0, 300));
+    if (texts.colors) setColors(texts.colors.slice(0, 300));
     if (p.deliveryTime) setDeliveryTime(p.deliveryTime.slice(0, 120));
     setErrors({});
   }

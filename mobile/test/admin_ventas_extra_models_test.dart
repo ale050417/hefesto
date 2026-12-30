@@ -315,4 +315,19 @@ void main() {
       expect(editedProfit(100.1, 33.33), 66.77);
     });
   });
+  test('línea con parches: viajan los lugares y no se mezcla con la misma sin parches', () {
+    final con = SaleDraftLine(
+      uid: 1,
+      productId: 'p1',
+      name: 'Chop de Boca',
+      unitPrice: 26000,
+      patches: const ['Frente', 'Izquierda'],
+    );
+    final sin = SaleDraftLine(uid: 2, productId: 'p1', name: 'Chop de Boca', unitPrice: 21000);
+    expect(con.toJson()['patches'], ['Frente', 'Izquierda']);
+    expect(sin.toJson().containsKey('patches'), isFalse);
+    expect(con.mergeKey, isNot(sin.mergeKey));
+    expect(con.subtitle, 'Parches: Frente, Izquierda');
+    expect(con.copyWith(quantity: 3).patches, ['Frente', 'Izquierda']);
+  });
 }

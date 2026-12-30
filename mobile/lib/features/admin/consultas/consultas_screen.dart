@@ -12,6 +12,7 @@ import '../../../core/widgets/photo_picker.dart';
 import '../admin_module.dart';
 import '../admin_widgets.dart';
 import '../filamentos/shared_widgets.dart';
+import '../ventas_extra/manual_sale_form_screen.dart';
 import 'consulta_answer_screen.dart';
 import 'consulta_chat_screen.dart';
 import 'consulta_form_screen.dart';
@@ -47,7 +48,29 @@ class AdminConsultasScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(meProvider).value;
     final canCreate = me?.can('consultas', 'crear') ?? false;
+    // "Pedido de catálogo": es una venta cargada a mano, así que pide ese permiso.
+    final canOrder = me?.can('pedidos', 'crear') ?? false;
     final data = ref.watch(consultasProvider);
+    final newInquiry = canCreate && data.hasValue
+        ? FloatingActionButton.extended(
+            heroTag: 'nueva-consulta',
+            onPressed: () => _create(context, data.value!),
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Nueva consulta'),
+          )
+        : null;
+    // El cliente quiere algo ya publicado: va directo a pedido, sin consulta
+    // (pedido de Ale, 2026-12-29).
+    final catalogOrder = canOrder
+        ? FloatingActionButton.extended(
+            heroTag: 'pedido-catalogo',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<bool>(builder: (_) => const ManualSaleFormScreen(catalogOrder: true)),
+            ),
+            icon: const Icon(Icons.shopping_bag_outlined),
+            label: const Text('Pedido de catálogo'),
+          )
+        : null;
 
     return AdminModuleScaffold(
       title: 'Consultas',
@@ -61,14 +84,17 @@ class AdminConsultasScreen extends ConsumerWidget {
         ),
       ],
       // Con los datos cargados: el formulario necesita los topes de fotos y archivos.
-      floatingActionButton: canCreate && data.hasValue
-          ? FloatingActionButton.extended(
-              heroTag: 'nueva-consulta',
-              onPressed: () => _create(context, data.value!),
-              icon: const Icon(Icons.add_rounded),
-              label: const Text('Nueva consulta'),
-            )
-          : null,
+      floatingActionButton: (newInquiry == null && catalogOrder == null)
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                ?catalogOrder,
+                if (newInquiry != null && catalogOrder != null) const SizedBox(height: 10),
+                ?newInquiry,
+              ],
+            ),
       body: data.when(
         loading: () => const ListSkeleton(rows: 4, height: 150),
         error: (e, _) => ErrorView(message: '$e', onRetry: () => ref.invalidate(consultasProvider)),
@@ -280,7 +306,7 @@ class _ConsultasBodyState extends ConsumerState<_ConsultasBody> {
       onRefresh: _refresh,
       child: ListView(
         // 96 = lugar para el botón flotante.
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 160),
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
