@@ -15,6 +15,7 @@ import '../../../core/providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common.dart';
 import '../../../core/widgets/modals.dart';
+import '../saludos/anio_nuevo.dart';
 
 class NovedadStep {
   const NovedadStep(this.icon, this.title, this.body, {this.module, this.action = 'ver'});
@@ -170,6 +171,9 @@ class _NovedadesGateState extends ConsumerState<NovedadesGate> {
     } catch (_) {
       return; // sin dónde recordarlo, mejor no abrirla cada vez
     }
+    // El 1 de enero, primero el saludo de Año Nuevo (una sola vez).
+    await maybeShowAnioNuevo(context, prefs: prefs, userId: widget.me.id, fullName: widget.me.fullName);
+    if (!mounted) return;
     final key = 'novedades_${widget.me.id}';
     final steps = pendingNovedades(novedades, prefs.getString(key), widget.me);
     if (steps.isEmpty) return;

@@ -921,13 +921,14 @@ export function StoreAppearance({
               ) : null}
             </div>
             <div className="text-faint mt-1.5 text-[11.5px]">
-              Subí cualquier imagen: se ajusta sola a 1920×720 (16/6). El
-              encuadre lo elegís arriba, en la vista previa.
+              Tamaño: 1920×720 (16/6). Con ese tamaño se ve entera en compu,
+              tablet y celular. Si subís otra proporción, se recorta sola a 16/6
+              al subirla.
             </div>
             {bf.imageUrl ? (
               <div className="text-faint mt-2 text-[11.5px]">
-                Arrastrá la imagen de la vista previa (arriba) para acomodar el
-                encuadre: elegís qué parte se ve recortada en pantallas chicas.
+                Si la imagen original no era 16/6, arrastrala en la vista previa
+                (arriba) para elegir qué parte queda.
               </div>
             ) : null}
           </div>
@@ -1014,10 +1015,10 @@ export function StoreAppearance({
   );
 }
 
-/** Vista previa POR DISPOSITIVO del banner del hero (admin): Compu 16/6, Tablet
- *  16/9 y Celular 4/3. La foto va con object-cover (llena sin deformar) y el
- *  ENCUADRE (posX/posY) elige el foco; se arrastra sobre el recuadro "Compu" y
- *  los tres se actualizan en vivo, así ves cómo recorta cada pantalla. */
+/** Vista previa del banner del hero (admin). El banner mide 16/6 en TODAS las
+ *  pantallas (igual que el tamaño que se pide, 1920×720), así que se ve entero:
+ *  en compu con el texto encima, en celular y tablet con el texto debajo. El
+ *  ENCUADRE (posX/posY) solo importa en imágenes viejas de otra proporción. */
 function BannerLivePreview({
   banner,
   accent,
@@ -1168,16 +1169,20 @@ function BannerLivePreview({
     <div className="field">
       <label>Vista previa por dispositivo</label>
       <div className="flex flex-col gap-3">
-        {frame("Compu (16/6)", "16 / 6", true, true)}
-        <div className="grid grid-cols-2 gap-3">
-          {frame("Tablet (16/9)", "16 / 9", false, true)}
-          {frame("Celular (4/3)", "4 / 3", false, true)}
+        {frame("Compu", "16 / 6", true, true)}
+        <div className="max-w-[260px]">
+          {frame(
+            "Celular y tablet (el texto va debajo)",
+            "16 / 6",
+            false,
+            false,
+          )}
         </div>
       </div>
       {canDrag ? (
         <div className="text-faint mt-1 text-[11.5px]">
-          Arrastrá la imagen del recuadro <b>Compu</b> para elegir el foco; los
-          tres se actualizan solos. Así ves cómo se recorta en cada pantalla.
+          La imagen se ve entera en todas las pantallas. En compu el texto va
+          encima; en celular y tablet, debajo de la imagen.
         </div>
       ) : hasImg ? null : (
         <div className="text-faint mt-1 text-[11.5px]">

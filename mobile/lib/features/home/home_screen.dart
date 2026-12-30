@@ -185,6 +185,12 @@ class _TopBar extends ConsumerWidget {
   }
 }
 
+/// ¿El banner trae texto para mostrar? El título es obligatorio al cargarlo,
+/// así que para "solo imagen" se pone un emoji ("✨"): sin letras ni números
+/// no cuenta como texto.
+bool bannerHasText(BannerItem b) =>
+    RegExp(r'[\p{L}\p{N}]', unicode: true).hasMatch('${b.title}${b.subtitle ?? ''}');
+
 class _BannerCarousel extends StatefulWidget {
   const _BannerCarousel({required this.banners, required this.intervalSec});
   final List<BannerItem> banners;
@@ -227,19 +233,34 @@ class _BannerCarouselState extends State<_BannerCarousel> {
     final c = context.hc;
     return Column(
       children: [
+        // La imagen se ve ENTERA: el recuadro mide 16/6, lo mismo que se pide
+        // al subirla (1920×720). Antes era 16/11 y le comía los costados
+        // (arreglo 2026-12-29: un banner del tamaño recomendado salía cortado).
+        // El texto va debajo, en su propia franja, para no taparla.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: AspectRatio(
-            aspectRatio: 16 / 11,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(24),
-              child: PageView.builder(
-                controller: _controller,
-                itemCount: widget.banners.length,
-                onPageChanged: (i) => setState(() => _index = i),
-                itemBuilder: (_, i) => _BannerSlide(banner: widget.banners[i]),
-              ),
-            ),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final imageHeight = box.maxWidth * 6 / 16;
+              // Banners "solo imagen" (el diseño ya trae su texto): sin franja.
+              final anyText = widget.banners.any(bannerHasText);
+              final textHeight = anyText ? MediaQuery.textScalerOf(context).scale(96) : 0.0;
+              return SizedBox(
+                height: imageHeight + textHeight,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(24),
+                  child: ColoredBox(
+                    color: c.surface1,
+                    child: PageView.builder(
+                      controller: _controller,
+                      itemCount: widget.banners.length,
+                      onPageChanged: (i) => setState(() => _index = i),
+                      itemBuilder: (_, i) => _BannerSlide(banner: widget.banners[i], imageHeight: imageHeight),
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ),
         if (widget.banners.length > 1)
@@ -268,54 +289,62 @@ class _BannerCarouselState extends State<_BannerCarousel> {
 }
 
 class _BannerSlide extends StatelessWidget {
-  const _BannerSlide({required this.banner});
+  const _BannerSlide({required this.banner, required this.imageHeight});
   final BannerItem banner;
+
+  /// Alto del recuadro de la imagen (ancho × 6/16).
+  final double imageHeight;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.hc;
     final align = switch (banner.align) {
       'center' => CrossAxisAlignment.center,
       'right' => CrossAxisAlignment.end,
       _ => CrossAxisAlignment.start,
     };
-    return Stack(
-      fit: StackFit.expand,
+    final textAlign = switch (banner.align) {
+      'center' => TextAlign.center,
+      'right' => TextAlign.right,
+      _ => TextAlign.left,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        NetImage(banner.imageUrl, position: banner.position),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0xCC000000)],
-              stops: [0.45, 1],
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
-            crossAxisAlignment: align,
-            children: [
-              Text(
-                banner.title,
-                style: const TextStyle(
-                  fontFamily: 'Orbitron',
-                  fontWeight: FontWeight.w800,
-                  fontSize: 24,
-                  color: Colors.white,
-                  height: 1.1,
-                ),
-              ),
-              if (banner.subtitle != null) ...[
-                const SizedBox(height: 4),
+        SizedBox(height: imageHeight, child: NetImage(banner.imageUrl, position: banner.position)),
+        if (bannerHasText(banner))
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: align,
+              children: [
                 Text(
-                  banner.subtitle!,
-                  style: const TextStyle(color: Colors.white70, fontSize: 13.5),
+                  banner.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: textAlign,
+                  style: TextStyle(
+                    fontFamily: 'Orbitron',
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    color: c.text,
+                    height: 1.15,
+                  ),
                 ),
+                if (banner.subtitle != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    banner.subtitle!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: textAlign,
+                    style: TextStyle(color: c.textDim, fontSize: 13),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ],

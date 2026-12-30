@@ -14,6 +14,7 @@ import { BrandMark } from "./brand-mark";
 import { ThemeSwitcher } from "./theme-switcher";
 import { AdminNotificationBell } from "@/features/notifications/components/admin-notification-bell";
 import { PushInvite } from "@/features/notifications/components/push-invite";
+import { AnioNuevoSaludo } from "@/features/saludos/anio-nuevo-saludo";
 import { NovedadesGuide } from "@/features/novedades/components/novedades-guide";
 import { AssistantWidget } from "@/features/assistant/components/assistant-widget";
 import { CommandPalette, openPalette } from "./command-palette";
@@ -236,6 +237,9 @@ export function AdminShell({
 
       {/* Guía de lo último que se agregó: se abre sola una vez. */}
       {user ? <NovedadesGuide userId={user.id} /> : null}
+
+      {/* Saludo de Año Nuevo al equipo: solo el 1 de enero, una vez. */}
+      {user ? <AnioNuevoSaludo userId={user.id} name={user.name} /> : null}
 
       {/* Buscador global Ctrl+K */}
       <CommandPalette perms={perms} />

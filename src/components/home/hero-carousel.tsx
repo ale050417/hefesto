@@ -185,13 +185,25 @@ export function HeroCarousel({
       <div className="hc-track">
         {data.map((b, i) => {
           const hasImg = Boolean(b.image);
-          const copy = (
+          // Banner "solo imagen" (el diseño ya trae su texto): no se le pone
+          // nada encima ni debajo; toda la imagen lleva al enlace.
+          // El título es obligatorio al cargarlo, así que para "sin texto"
+          // se pone un emoji ("✨"): sin letras ni números no cuenta.
+          const hasText = /[\p{L}\p{N}]/u.test(`${b.title}${b.sub}`);
+          // Con imagen el texto va ENCIMA solo en pantallas anchas (`over`);
+          // en celular y tablet va DEBAJO, con los colores del sitio.
+          const renderCopy = (over: boolean) => (
             <div
               className="hc-copy"
               style={
                 hasImg
                   ? {
-                      color: "#fff",
+                      ...(over
+                        ? {
+                            color: "#fff",
+                            textShadow: "0 2px 14px rgba(0,0,0,.5)",
+                          }
+                        : {}),
                       display: "flex",
                       flexDirection: "column",
                       alignItems:
@@ -201,7 +213,6 @@ export function HeroCarousel({
                             ? "flex-end"
                             : "flex-start",
                       textAlign: b.align,
-                      textShadow: "0 2px 14px rgba(0,0,0,.5)",
                     }
                   : undefined
               }
@@ -228,7 +239,7 @@ export function HeroCarousel({
                 style={
                   hasImg
                     ? {
-                        color: "rgba(255,255,255,.92)",
+                        ...(over ? { color: "rgba(255,255,255,.92)" } : {}),
                         fontSize: "clamp(.9rem, 2.4vw, 1.15rem)",
                       }
                     : undefined
@@ -256,49 +267,62 @@ export function HeroCarousel({
           return (
             <div
               key={i}
-              className={`hc-slide ${i === idx ? "on" : ""} ${hasImg ? "relative aspect-[4/3] overflow-hidden rounded-2xl shadow-lg sm:aspect-[16/9] md:aspect-[16/6]" : ""}`}
+              className={`hc-slide ${i === idx ? "on" : ""} ${hasImg ? "overflow-hidden rounded-2xl shadow-lg" : ""}`}
               aria-hidden={i !== idx}
               style={hasImg ? { padding: 0, minHeight: 0 } : undefined}
             >
               {hasImg ? (
                 <>
-                  {/* Aspecto FIJO por breakpoint (móvil 4/3, tablet 16/9, desktop
-                      16/6): todos los slides miden IGUAL, la altura NO depende de
-                      la foto. La imagen llena el contenedor con object-cover (sin
-                      deformar ni barras) y el ENCUADRE del banner define qué parte
-                      se ve (object-position). */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={b.image ?? ""}
-                    alt={b.title}
-                    className="absolute inset-0 h-full w-full object-cover"
-                    style={{ objectPosition: b.position || "center" }}
-                  />
-                  {/* Overlay para contraste: más oscuro abajo (móvil, texto abajo)
-                      y a la izquierda (desktop, texto a la izquierda). */}
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 z-[1]"
-                    style={{
-                      background:
-                        "linear-gradient(to top, rgba(8,6,3,.85) 0%, rgba(8,6,3,.35) 48%, rgba(8,6,3,0) 78%)",
-                    }}
-                  />
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute inset-0 z-[1] hidden md:block"
-                    style={{
-                      background:
-                        "linear-gradient(90deg, rgba(8,6,3,.8) 0%, rgba(8,6,3,.35) 45%, rgba(8,6,3,0) 70%)",
-                    }}
-                  />
-                  <div className="absolute inset-0 z-[2] flex items-center">
-                    <div className="store-wrap w-full">{copy}</div>
+                  {/* La imagen se ve ENTERA en todas las pantallas (arreglo
+                      2026-12-29: Antonella subió un banner del tamaño
+                      recomendado y en el celular salía cortado). El recuadro
+                      mide SIEMPRE 16/6, la misma proporción que se pide al
+                      subirla (1920×720): antes era 4/3 en celular y 16/9 en
+                      tablet, y `object-cover` le comía los costados. */}
+                  <div className="relative aspect-[16/6] overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={b.image ?? ""}
+                      alt={b.title || b.cta}
+                      className="absolute inset-0 h-full w-full object-cover"
+                      style={{ objectPosition: b.position || "center" }}
+                    />
+                    {hasText ? (
+                      <>
+                        {/* Velo para leer el texto, solo donde va encima (md+). */}
+                        <div
+                          aria-hidden
+                          className="pointer-events-none absolute inset-0 z-[1] hidden md:block"
+                          style={{
+                            background:
+                              "linear-gradient(90deg, rgba(8,6,3,.8) 0%, rgba(8,6,3,.35) 45%, rgba(8,6,3,0) 70%)",
+                          }}
+                        />
+                        <div className="absolute inset-0 z-[2] hidden items-center md:flex">
+                          <div className="store-wrap w-full">
+                            {renderCopy(true)}
+                          </div>
+                        </div>
+                      </>
+                    ) : (
+                      <Link
+                        href={b.href}
+                        aria-label={b.cta}
+                        className="absolute inset-0 z-[2]"
+                      />
+                    )}
                   </div>
+                  {/* Celular y tablet: a 16/6 la imagen queda baja y el texto
+                      encima la taparía; va debajo, en su propia franja. */}
+                  {hasText ? (
+                    <div className="bg-[var(--surface-1)] px-4 pt-4 pb-9 md:hidden">
+                      {renderCopy(false)}
+                    </div>
+                  ) : null}
                 </>
               ) : (
                 <div className={`store-wrap hc-inner align-${b.align}`}>
-                  {copy}
+                  {renderCopy(false)}
                   <Cube />
                 </div>
               )}
